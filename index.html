@@ -1,0 +1,893 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#071015">
+<meta name="description" content="LIGHT WARS AR — jogo de laser tag virtual com câmera, acelerômetro compatível com Galaxy A07, treino e salas online.">
+<title>LIGHT WARS — mira pela câmera (sem giroscópio, sem ARCore)</title>
+<style>
+:root{--lime:#c5ff63;--cyan:#6ee9e2;--red:#ff5368;--white:#f1f7f6;--muted:#91a2a7;--panel:rgba(7,15,19,.83);--line:rgba(255,255,255,.14);--safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071015;color:var(--white);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;touch-action:manipulation}button,input,select{font:inherit}button{color:inherit;border:0;cursor:pointer;touch-action:manipulation}button:disabled{opacity:.35;cursor:not-allowed}#app{position:relative;width:100%;height:100%;height:100dvh;overflow:hidden;background:radial-gradient(ellipse at 50% 35%,#1a3032 0,#101b20 42%,#071015 100%);isolation:isolate}
+#camera{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;filter:saturate(.85) contrast(1.06);transition:opacity .35s;z-index:0}#camera.active{opacity:.88}.camera-shade{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.44),transparent 22%,transparent 68%,rgba(0,0,0,.62)),radial-gradient(ellipse,transparent 40%,rgba(0,0,0,.22) 100%)}#overlay{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:auto;touch-action:none}
+#gameUi{position:absolute;inset:0;z-index:3;pointer-events:none;display:none;color:#fff}#gameUi.active{display:block}.topbar{position:absolute;top:var(--safe-top);left:0;right:0;height:48px;display:flex;align-items:center;justify-content:space-between;padding:7px 12px;pointer-events:none}.brand-mini{font-size:9px;font-weight:1000;letter-spacing:.22em;text-shadow:0 2px 8px #000}.brand-mini span{color:var(--lime)}.top-actions{display:flex;gap:7px;pointer-events:auto}.icon-btn{width:36px;height:36px;border:1px solid var(--line);border-radius:11px;background:rgba(4,11,14,.72);backdrop-filter:blur(10px);display:grid;place-items:center;font-size:15px}
+#reticle{position:absolute;left:50%;top:50%;width:48px;height:48px;transform:translate(-50%,-50%);pointer-events:none;transition:width .18s,height .18s,filter .18s}#reticle:before,#reticle:after{content:"";position:absolute;background:rgba(240,255,246,.95);box-shadow:0 0 7px rgba(120,255,206,.6)}#reticle:before{width:1px;height:14px;left:50%;top:-6px}#reticle:after{height:1px;width:14px;top:50%;left:-6px}.reticle-circle{position:absolute;inset:7px;border:1px solid rgba(235,255,245,.9);border-radius:50%;box-shadow:0 0 10px rgba(110,233,226,.38)}.reticle-dot{position:absolute;left:50%;top:50%;width:3px;height:3px;background:#fff;border-radius:50%;transform:translate(-50%,-50%)}#reticle.ads{width:29px;height:29px;filter:drop-shadow(0 0 5px var(--cyan))}#reticle.ads .reticle-circle{inset:4px;border-color:var(--cyan)}
+#damagePop{position:absolute;left:50%;top:calc(50% + 34px);transform:translateX(-50%);color:var(--lime);font-size:17px;font-weight:1000;letter-spacing:.02em;text-shadow:0 2px 10px #000;opacity:0;white-space:nowrap;pointer-events:none}#damagePop.show{animation:damagePop .82s ease-out}@keyframes damagePop{0%{opacity:0;transform:translate(-50%,8px) scale(.72)}18%{opacity:1;transform:translate(-50%,0) scale(1.12)}72%{opacity:1}100%{opacity:0;transform:translate(-50%,-18px)}}
+#adsVignette{position:absolute;inset:0;border:0 solid rgba(110,233,226,0);transition:border .2s;pointer-events:none}#adsVignette.active{border-width:9px;border-color:rgba(110,233,226,.14)}#hitFlash{position:absolute;inset:0;background:radial-gradient(circle,transparent 34%,rgba(255,40,61,.31));opacity:0;pointer-events:none}#hitFlash.active{animation:hitFlash .34s}@keyframes hitFlash{0%{opacity:0}35%{opacity:1}100%{opacity:0}}
+.hud-item{position:absolute;pointer-events:auto;touch-action:none;user-select:none;transform:translate(-50%,-50%)}.hud-item.dragging{outline:2px dashed var(--lime);outline-offset:5px}.health-hud{width:148px;padding:9px 11px;border:1px solid rgba(255,255,255,.16);border-radius:13px;background:rgba(4,12,15,.72);backdrop-filter:blur(12px)}.health-head{display:flex;align-items:center;justify-content:space-between;font-size:9px;font-weight:950;letter-spacing:.14em;color:#dbe8e7}.health-head b{font-size:17px;letter-spacing:0;color:#fff;font-variant-numeric:tabular-nums}.health-track{margin-top:6px;height:6px;border-radius:9px;background:rgba(255,255,255,.16);overflow:hidden}.health-track i{display:block;width:100%;height:100%;background:linear-gradient(90deg,var(--lime),#76e5a5);transition:width .2s}.health-sub{font-size:8px;letter-spacing:.12em;color:#9eafb2;margin-top:5px}
+.weapon-hud{width:158px;min-height:57px;padding:8px 10px;display:flex;gap:8px;align-items:center;justify-content:flex-end;border:1px solid rgba(255,255,255,.16);border-radius:13px;background:rgba(4,12,15,.72);backdrop-filter:blur(12px)}.weapon-icon{width:50px;height:33px;display:grid;place-items:center;color:var(--lime)}.weapon-icon svg{width:100%;height:100%}.weapon-meta{text-align:right;min-width:68px}.weapon-meta b{font-size:9px;letter-spacing:.1em;display:block}.weapon-ammo{font-size:15px;font-weight:1000;color:var(--lime);font-variant-numeric:tabular-nums}.weapon-ammo small{font-size:9px;color:#9aabad;font-weight:700}
+.hud-control{width:68px;height:68px;border-radius:50%;display:grid;place-items:center;gap:0;border:1px solid rgba(255,255,255,.23);background:rgba(5,13,17,.74);backdrop-filter:blur(13px);box-shadow:0 8px 22px rgba(0,0,0,.25);font-size:20px;font-weight:1000}.hud-control span{font-size:8px;letter-spacing:.12em;color:#c2d0d1;margin-top:-12px}.hud-control.fire{width:86px;height:86px;border-color:rgba(197,255,99,.85);background:rgba(130,190,46,.19);color:var(--lime);font-size:23px}.hud-control.aim{width:62px;height:62px;color:var(--cyan)}.hud-control.reload{width:54px;height:54px;font-size:20px}.hud-control.swap{width:58px;height:58px;font-size:17px}.hud-control.aim.active{background:rgba(110,233,226,.24);border-color:var(--cyan);box-shadow:0 0 22px rgba(110,233,226,.18)}
+#weaponModel{position:absolute;right:-2%;bottom:calc(var(--safe-bottom) + 76px);width:min(84vw,500px);height:min(43vh,300px);min-height:180px;pointer-events:none;transform-origin:82% 88%;transition:transform .2s,filter .2s;filter:drop-shadow(0 10px 15px rgba(0,0,0,.58));opacity:.99;z-index:2}#weaponModel svg{width:100%;height:100%;overflow:visible}#weaponModel.aim{transform:translate(-11%,-11%) scale(1.08);filter:drop-shadow(0 0 12px rgba(110,233,226,.22))}#weaponModel.kick{animation:weaponKick .13s ease-out}#weaponModel.reload{animation:weaponReload .72s ease-in-out infinite alternate}@keyframes weaponKick{50%{transform:translate(1.2%,2.2%) rotate(1deg)}}@keyframes weaponReload{to{transform:translate(3%,12%) rotate(5deg)}}#weaponMagazine{transform-box:fill-box;transform-origin:center;transition:transform .32s,opacity .2s}#weaponModel.reload #weaponMagazine{transform:translateY(42px) rotate(9deg);opacity:.78}#weaponModel.reload #weaponHand{transform:translate(-12px,14px) rotate(-7deg)}#weaponHand{transform-box:fill-box;transform-origin:center;transition:transform .3s}
+#reloadStatus{position:absolute;left:50%;bottom:calc(var(--safe-bottom) + 29%);transform:translateX(-50%);font-size:9px;font-weight:1000;letter-spacing:.2em;color:var(--lime);text-shadow:0 2px 8px #000;opacity:0;pointer-events:none}#reloadStatus.active{opacity:1;animation:pulse .7s infinite alternate}@keyframes pulse{to{opacity:.42}}#toast{position:absolute;left:50%;top:calc(var(--safe-top) + 57px);transform:translate(-50%,-8px);padding:9px 13px;border:1px solid var(--line);border-radius:10px;background:rgba(3,10,13,.82);font-size:10px;font-weight:850;letter-spacing:.04em;color:#edf5f4;opacity:0;transition:.2s;z-index:7;pointer-events:none;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}#toast.show{opacity:1;transform:translate(-50%,0)}
+#layoutBar{position:absolute;left:50%;bottom:calc(var(--safe-bottom) + 10px);transform:translateX(-50%);z-index:8;display:none;gap:8px;align-items:center;padding:8px 10px;border-radius:13px;border:1px solid rgba(197,255,99,.55);background:rgba(4,12,15,.94);pointer-events:auto;white-space:nowrap}#layoutBar.active{display:flex}#layoutBar button{padding:8px 10px;border-radius:8px;background:#25342b;font-size:9px;font-weight:900}#layoutBar button.primary{background:var(--lime);color:#10170a}#layoutBar input{width:78px;accent-color:var(--lime)}#gameUi.layout-edit .hud-item{outline:2px dashed rgba(197,255,99,.9);outline-offset:4px}
+#weaponTray{position:absolute;left:50%;bottom:calc(var(--safe-bottom) + 7px);transform:translateX(-50%);z-index:4;display:none;gap:5px;padding:6px;border:1px solid var(--line);border-radius:13px;background:rgba(4,12,15,.9);pointer-events:auto}#weaponTray.active{display:flex}#weaponTray button{min-width:44px;padding:7px 8px;border-radius:8px;background:rgba(255,255,255,.06);font-size:8px;font-weight:900;color:#c5d1d2}#weaponTray button.active{background:rgba(197,255,99,.16);color:var(--lime);outline:1px solid var(--lime)}
+#panel{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:calc(16px + var(--safe-top)) 15px calc(16px + var(--safe-bottom));overflow-y:auto;background:linear-gradient(180deg,rgba(3,9,12,.86),rgba(3,9,12,.93));backdrop-filter:blur(16px)}#panel.hidden{display:none}.card{width:min(100%,455px);max-height:100%;overflow:auto;padding:21px;border:1px solid rgba(255,255,255,.12);border-radius:23px;background:linear-gradient(145deg,rgba(21,35,40,.97),rgba(7,15,19,.98));box-shadow:0 25px 80px rgba(0,0,0,.48)}.eyebrow{margin:0 0 8px;color:var(--lime);font-size:9px;font-weight:1000;letter-spacing:.25em}.logo{margin:0;font-size:clamp(31px,9vw,44px);line-height:.9;font-weight:1000;letter-spacing:-.07em}.logo span{color:var(--lime)}.subtitle{margin:11px 0 16px;color:#aab9bc;font-size:11px;line-height:1.55}.section-label{margin:17px 0 8px;color:#8ea1a4;font-size:9px;font-weight:1000;letter-spacing:.16em}.field{width:100%;padding:12px 13px;border:1px solid rgba(255,255,255,.14);border-radius:11px;background:rgba(0,0,0,.24);color:white;outline:none;font-size:13px}.field::placeholder{color:#718186}.field:focus{border-color:var(--lime)}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.option{min-height:60px;padding:11px;border:1px solid rgba(255,255,255,.12);border-radius:12px;background:rgba(255,255,255,.035);text-align:left}.option strong{display:block;font-size:11px}.option span{display:block;margin-top:4px;color:#91a3a7;font-size:9px;line-height:1.35}.option.selected{border-color:var(--lime);background:rgba(197,255,99,.09)}.primary{width:100%;padding:14px 15px;margin-top:10px;border-radius:12px;background:var(--lime);color:#10170a;font-size:11px;font-weight:1000;letter-spacing:.1em;box-shadow:0 8px 24px rgba(197,255,99,.12)}.secondary{width:100%;padding:12px 14px;margin-top:8px;border:1px solid rgba(255,255,255,.15);border-radius:12px;background:rgba(255,255,255,.05);color:#edf6f4;font-size:10px;font-weight:900;letter-spacing:.08em}.back{width:100%;padding:10px;margin-top:8px;background:none;color:#9eafb2;font-size:10px;font-weight:850}.note{margin-top:12px;padding:11px 12px;border-left:2px solid var(--cyan);border-radius:0 9px 9px 0;background:rgba(110,233,226,.055);color:#9db0b3;font-size:9px;line-height:1.5}.swatches{display:grid;grid-template-columns:repeat(8,1fr);gap:7px}.swatch{height:30px;border:2px solid rgba(255,255,255,.28);border-radius:8px;padding:0}.swatch.selected{outline:2px solid #fff;outline-offset:2px;border-color:#fff}.row{display:flex;gap:8px}.row>*{flex:1;min-width:0}.room-code{padding:12px 10px;border:1px dashed rgba(197,255,99,.6);border-radius:12px;text-align:center;color:var(--lime);font-size:25px;font-weight:1000;letter-spacing:.2em}.player-list{display:grid;gap:7px;margin:10px 0}.player{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:10px;background:rgba(255,255,255,.045);font-size:10px}.player .dot{width:13px;height:13px;border-radius:4px;flex:none;border:1px solid #fff7}.player .who{flex:1;min-width:0}.player .who b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.player .who small{color:#91a3a7}.player .ready{color:var(--lime);font-size:8px;font-weight:1000}.player .wait{color:#f2c66b;font-size:8px;font-weight:1000}.mini-stat{padding:10px;border:1px solid rgba(255,255,255,.09);border-radius:11px;background:rgba(255,255,255,.035)}.mini-stat b{display:block;color:var(--lime);font-size:15px}.mini-stat small{color:#91a3a7;font-size:8px;letter-spacing:.1em}.range-line{display:flex;align-items:center;justify-content:space-between;color:#a3b2b4;font-size:9px}.range-line b{color:var(--lime);font-size:12px}.range-control{width:100%;margin:8px 0;accent-color:var(--lime)}.status{min-height:18px;margin-top:10px;color:#b6c5c7;font-size:9px;line-height:1.4}.status.error{color:#ff9aa5}.status.good{color:var(--lime)}.camera-box{margin-top:12px;padding:12px;border:1px solid rgba(110,233,226,.22);border-radius:13px;background:rgba(110,233,226,.055)}.camera-box-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.camera-box-head b{font-size:10px;letter-spacing:.1em}.camera-indicator{font-size:8px;font-weight:1000;letter-spacing:.12em;color:#f3c66b}.camera-indicator.on{color:var(--lime)}.camera-box p{margin:6px 0 0;color:#a5b7b9;font-size:9px;line-height:1.45}.camera-box .secondary{margin-top:9px}.network-hint{margin-top:10px;padding:10px;border:1px solid rgba(255,255,255,.09);border-radius:10px;color:#a6b7ba;font-size:9px;line-height:1.5}
+#endOverlay{position:absolute;inset:0;z-index:12;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(2,7,9,.78);backdrop-filter:blur(10px)}#endOverlay.active{display:flex}.end-card{width:min(100%,330px);padding:23px;border:1px solid var(--line);border-radius:19px;background:#0e1a1e;text-align:center}.end-card h2{margin:0 0 7px;font-size:25px}.end-card p{color:#a7b7b8;font-size:11px;line-height:1.5}
+@media(max-height:650px){.card{padding:16px}.section-label{margin-top:12px}.subtitle{margin:8px 0 10px}.health-hud{padding:7px 9px}.weapon-hud{min-height:50px}.hud-control.fire{width:76px;height:76px}.hud-control{width:60px;height:60px}#weaponModel{bottom:calc(var(--safe-bottom) + 82px);height:min(39vh,230px);min-height:150px;width:min(86vw,410px)}}
+
+/* LIGHT WARS AR — primeira pessoa e sensores */
+#overlay{pointer-events:none!important;touch-action:none}
+#camera{will-change:transform;transform:scale(1);transform-origin:50% 50%;transition:transform .22s ease-out}#camera.active{opacity:1} .camera-shade{background:linear-gradient(180deg,rgba(0,0,0,.20),transparent 22%,transparent 78%,rgba(0,0,0,.35)),radial-gradient(ellipse,transparent 48%,rgba(0,0,0,.12) 100%)}
+.camera-shade{z-index:1}
+#scopeOverlay{position:absolute;inset:0;z-index:6;display:none;pointer-events:none;overflow:hidden}
+#scopeOverlay.active{display:block}
+#scopeOverlay.scope-2x{background:radial-gradient(ellipse at center,transparent 0 35%,rgba(0,0,0,.12) 64%,rgba(0,0,0,.42) 100%)}
+#scopeOverlay.scope-8x{background:radial-gradient(circle at center,transparent 0 29.3%,rgba(0,0,0,.985) 30.1% 100%)}
+#scopeOverlay .scope-ring{position:absolute;left:50%;top:50%;width:min(76vw,72vh);height:min(76vw,72vh);transform:translate(-50%,-50%);border:2px solid rgba(220,235,229,.86);border-radius:50%;box-shadow:0 0 0 2px rgba(0,0,0,.8),0 0 22px rgba(0,0,0,.7),inset 0 0 18px rgba(0,0,0,.22);opacity:0}
+#scopeOverlay.scope-8x .scope-ring{opacity:1}
+#scopeOverlay .scope-cross{position:absolute;left:50%;top:50%;width:28px;height:28px;transform:translate(-50%,-50%);opacity:0}
+#scopeOverlay.scope-2x .scope-cross,#scopeOverlay.scope-8x .scope-cross{opacity:1}
+.scope-cross i,.scope-cross b{position:absolute;display:block;background:rgba(235,245,241,.92);box-shadow:0 0 3px #000}
+.scope-cross i{width:1px;height:28px;left:13px;top:0}
+.scope-cross b{height:1px;width:28px;top:13px;left:0}
+.scope-cross em{position:absolute;width:3px;height:3px;border:1px solid #fff;border-radius:50%;left:12px;top:12px}
+#scopeOverlay .scope-label{position:absolute;left:50%;top:calc(50% + min(38vw,36vh) + 12px);transform:translateX(-50%);font-size:9px;font-weight:1000;letter-spacing:.2em;color:#e7eee9;text-shadow:0 2px 6px #000}
+#reticle{width:32px;height:32px;top:50%;filter:drop-shadow(0 1px 2px #000)}
+#reticle:before{width:2px;height:22px;left:15px;top:5px;background:rgba(248,255,250,.96)}
+#reticle:after{height:2px;width:22px;top:15px;left:5px;background:rgba(248,255,250,.96)}
+#reticle .reticle-circle,#reticle .reticle-dot{display:none}
+#reticle.ads:before,#reticle.ads:after{opacity:.9}
+#weaponModel{right:-7%;bottom:-3%;width:min(74vw,700px);height:min(78vh,520px);min-height:230px;transform-origin:85% 92%;filter:drop-shadow(0 18px 20px rgba(0,0,0,.62));}
+#weaponModel.aim.weapon-pistol{transform:translate(-17%,-17%) scale(1.12)}
+#weaponModel.aim.weapon-smg{transform:translate(-22%,-19%) scale(1.14)}
+#weaponModel.aim.weapon-rifle{transform:translate(-31%,-23%) scale(1.2)}
+#weaponModel.aim.weapon-shotgun{transform:translate(-24%,-19%) scale(1.15)}
+#weaponModel.aim.weapon-sniper{transform:translate(-38%,-28%) scale(1.27)}
+#weaponModel.kick{animation:weaponRecoil .22s cubic-bezier(.18,.8,.24,1)}
+@keyframes weaponRecoil{0%{translate:0 0;rotate:0deg}28%{translate:7px 30px;rotate:-2.5deg}65%{translate:-2px -5px;rotate:.5deg}100%{translate:0 0;rotate:0deg}}
+#weaponMagazine{transform-box:fill-box;transform-origin:center;transition:none}
+#weaponModel.reload #weaponMagazine{animation:magazineReload var(--reload-duration,1.45s) ease-in-out both}
+@keyframes magazineReload{0%,16%{transform:translateY(0);opacity:1}31%{transform:translate(-18px,56px) rotate(12deg);opacity:.2}45%{transform:translate(-18px,56px) rotate(12deg);opacity:0}56%{transform:translate(0,44px) rotate(0);opacity:0}76%,100%{transform:translate(0,0) rotate(0);opacity:1}}
+#weaponModel.reload #weaponHand{animation:reloadHand var(--reload-duration,1.45s) ease-in-out both}
+@keyframes reloadHand{0%,18%{transform:translate(0,0)}35%,58%{transform:translate(-92px,34px) rotate(-18deg)}76%{transform:translate(-18px,18px) rotate(-5deg)}100%{transform:translate(0,0)}}
+#weaponModel.reload #weaponBolt{animation:boltCycle var(--reload-duration,1.45s) ease-in-out both}
+@keyframes boltCycle{0%,68%{transform:translateX(0)}79%{transform:translateX(20px)}92%,100%{transform:translateX(0)}}
+#weaponModel.reload{animation:reloadWeaponBody var(--reload-duration,1.45s) ease-in-out both}
+@keyframes reloadWeaponBody{0%,100%{translate:0 0;rotate:0}28%{translate:0 22px;rotate:2deg}72%{translate:0 12px;rotate:1deg}}
+#weaponModel.reload.weapon-shotgun #weaponMagazine{animation:shotgunShellReload var(--reload-duration,2.25s) ease-in-out both}
+@keyframes shotgunShellReload{0%,100%{transform:translateY(0);opacity:1}18%{transform:translate(-12px,22px);opacity:.5}36%{transform:translate(0,0);opacity:1}54%{transform:translate(-12px,22px);opacity:.5}72%{transform:translate(0,0);opacity:1}}
+#weaponModel.reload.weapon-sniper #weaponHand{animation:reloadHand var(--reload-duration,2.4s) ease-in-out both}
+#weaponModel.reload.weapon-sniper #weaponBolt{animation:boltCycle var(--reload-duration,2.4s) ease-in-out both}
+#sensorBadge{display:inline-block;margin-left:7px;color:#b7c7c6;font-size:7px;letter-spacing:.08em;vertical-align:middle}
+#sensorBadge.good{color:var(--lime)}#sensorBadge.bad{color:#ffad82}
+#settingsSheet{width:min(100%,430px)}
+#settingsSheet .range-control{margin-bottom:12px}
+#gameUi.scope-rifle #reticle,#gameUi.scope-sniper #reticle{opacity:0}
+#gameUi.scope-sniper #weaponModel{opacity:0}
+#camera.recoil{animation:cameraRecoil .18s ease-out}
+@keyframes cameraRecoil{0%{filter:saturate(.9) contrast(1.05)}40%{filter:saturate(1.08) contrast(1.16)}100%{filter:saturate(.9) contrast(1.05)}}
+#gameUi.scope-rifle #weaponModel{filter:drop-shadow(0 14px 18px rgba(0,0,0,.7))}
+#gameUi.scope-sniper #healthHud,#gameUi.scope-sniper #weaponHud{opacity:.4}
+@media (orientation:landscape){#weaponModel{width:min(70vw,760px);height:min(86vh,590px);right:-6%;bottom:-7%}#scopeOverlay .scope-ring{width:min(70vh,58vw);height:min(70vh,58vw)}#scopeOverlay .scope-label{top:calc(50% + min(35vh,29vw) + 10px)}}
+#landscapeHint{display:none;position:absolute;z-index:7;top:calc(var(--safe-top) + 52px);left:50%;transform:translateX(-50%);padding:7px 10px;border:1px solid rgba(255,255,255,.18);border-radius:9px;background:rgba(0,0,0,.62);font-size:8px;font-weight:900;letter-spacing:.12em;color:#fff;pointer-events:none;white-space:nowrap}
+@media (orientation:portrait){#weaponModel{width:min(99vw,500px);height:min(49vh,360px);right:-11%;bottom:-2%}#scopeOverlay .scope-ring{width:min(76vw,54vh);height:min(76vw,54vh)}#gameUi.active #landscapeHint{display:block}}
+@media(max-height:520px){#weaponModel{height:82vh;min-height:160px}#healthHud{transform:translate(-50%,-50%) scale(.82)}#weaponHud{transform:translate(-50%,-50%) scale(.82)}}
+
+
+/* ================= LIGHT WARS v2 — HUD minimalista ================= */
+#gameUi{--hud-line:rgba(255,255,255,.82)}
+.lw-hidden{display:none!important}
+
+/* barra superior */
+.topbar{top:calc(var(--safe-top) + 8px);height:auto;align-items:flex-start;padding:0 14px;z-index:9}
+.lw-top-left{display:flex;align-items:center;gap:10px;pointer-events:auto}
+#pauseBtn{width:36px;height:36px;border-radius:50%;border:2px solid rgba(255,255,255,.82);
+ background:rgba(6,14,17,.42);backdrop-filter:blur(4px);color:#fff;font-size:11px;font-weight:900;
+ display:grid;place-items:center;letter-spacing:-.06em;box-shadow:0 3px 12px rgba(0,0,0,.35)}
+#pauseBtn:active{background:rgba(197,255,99,.28)}
+#matchTimer{font-size:13px;font-weight:850;color:#fff;font-variant-numeric:tabular-nums;
+ text-shadow:0 2px 7px rgba(0,0,0,.85);letter-spacing:.02em}
+#sensorBadge{display:none}
+
+/* faixa de evento no topo */
+#killBanner{position:absolute;left:50%;top:calc(var(--safe-top) + 10px);transform:translate(-50%,-16px);
+ display:flex;align-items:center;gap:8px;padding:7px 20px;border-radius:7px;
+ background:rgba(8,14,16,.88);border:1px solid rgba(255,255,255,.10);box-shadow:0 6px 22px rgba(0,0,0,.45);
+ font-size:10px;font-weight:950;letter-spacing:.18em;color:#fff;opacity:0;pointer-events:none;
+ transition:opacity .26s,transform .26s;white-space:nowrap;max-width:86vw;overflow:hidden;z-index:8}
+#killBanner.show{opacity:1;transform:translate(-50%,0)}
+#killBanner em{font-style:normal;color:var(--lime)}
+
+/* barras verticais */
+.lw-gauge{display:flex;flex-direction:column;align-items:center;gap:7px;pointer-events:none;
+ width:auto;background:none;border:0;box-shadow:none;backdrop-filter:none;min-height:0;padding:0}
+.lw-gauge b{font-size:14px;font-weight:900;color:#fff;text-shadow:0 2px 7px rgba(0,0,0,.9);
+ font-variant-numeric:tabular-nums;line-height:1}
+.lw-gauge .track{position:relative;width:9px;height:min(38vh,250px);min-height:96px;border-radius:6px;
+ background:rgba(255,255,255,.26);box-shadow:0 0 0 1px rgba(0,0,0,.45),inset 0 0 8px rgba(0,0,0,.5);
+ overflow:hidden;display:flex;align-items:flex-end}
+.lw-gauge .track i{display:block;width:100%;height:100%;border-radius:6px;
+ background:linear-gradient(180deg,#fff,#dcf5c8);transition:height .16s ease-out,background .3s}
+.lw-gauge .track.ammo:after{content:"";position:absolute;inset:0;pointer-events:none;
+ background:repeating-linear-gradient(180deg,transparent 0 7px,rgba(0,0,0,.55) 7px 9px)}
+
+/* botões redondos */
+.hud-control{display:grid;place-items:center;gap:0;width:80px;height:80px;border-radius:50%;
+ background:rgba(10,18,20,.32);border:2px solid var(--hud-line);backdrop-filter:blur(4px);
+ color:#fff;box-shadow:0 5px 20px rgba(0,0,0,.38);transition:transform .08s,background .12s}
+.hud-control b{font-size:24px;line-height:1;font-weight:800}
+.hud-control span{font-size:9px;font-weight:950;letter-spacing:.16em;color:#fff;margin:0;opacity:.94}
+.hud-control:active,.hud-control.pressed{transform:scale(.94);background:rgba(197,255,99,.26)}
+#fireBtn{width:88px;height:88px;border-color:rgba(255,255,255,.9)}
+#fireBtn b:before{content:""}
+#aimBtn{width:76px;height:76px}
+#aimBtn.active{background:rgba(110,233,226,.28);border-color:var(--cyan);color:#fff}
+#reloadBtn{width:56px;height:56px}
+#reloadBtn b{font-size:17px}
+#reloadBtn span{font-size:10px;letter-spacing:.02em}
+#swapBtn{width:56px;height:56px}
+#swapBtn b{font-size:16px}
+#swapBtn span{font-size:8px}
+
+/* retículo discreto */
+#reticle{width:22px;height:22px;opacity:.85}
+#reticle:before{width:2px;height:16px;left:10px;top:3px;border-radius:2px}
+#reticle:after{height:2px;width:16px;top:10px;left:3px;border-radius:2px}
+#reticle:before,#reticle:after{box-shadow:0 0 4px rgba(0,0,0,.9)}
+
+/* arma ocupando a direita, como na foto */
+#weaponModel{right:-7%;bottom:-7%;width:min(70vw,760px);height:min(94vh,600px);min-height:230px;
+ transform-origin:88% 94%}
+@media(max-aspect-ratio:1/1){
+ #weaponModel{right:-14%;bottom:-4%;width:min(112vw,620px);height:min(48vh,430px)}
+ .lw-gauge .track{height:min(26vh,190px)}
+}
+
+/* pista de armas discreta */
+#weaponTray{bottom:calc(var(--safe-bottom) + 6px);background:rgba(6,13,16,.5);border-color:rgba(255,255,255,.12)}
+#weaponTray button{min-width:40px;padding:6px 7px;font-size:8px}
+
+/* diagnóstico */
+#visionDebug{position:absolute;left:50%;bottom:calc(var(--safe-bottom) + 74px);transform:translateX(-50%);
+ z-index:7;padding:5px 9px;border-radius:7px;background:rgba(3,9,12,.72);border:1px solid rgba(255,255,255,.12);
+ color:var(--lime);font-size:9px;font-weight:800;letter-spacing:.06em;font-variant-numeric:tabular-nums;
+ pointer-events:none;display:none;white-space:nowrap}
+#visionDebug.on{display:block}
+
+/* a câmera é o "mundo": sem ela não há jogo */
+#app.need-camera{background:radial-gradient(ellipse at 50% 45%,#12262a 0,#0a1418 55%,#050b0e 100%)}
+
+/* ---------- polimento v2 ---------- */
+.hud-item{z-index:5}
+#weaponModel{z-index:2}
+.lw-gauge{width:34px;align-items:center}
+#killBanner{top:calc(var(--safe-top) + 52px)}
+#landscapeHint{top:calc(var(--safe-top) + 96px)}
+@media(min-aspect-ratio:1/1){#gameUi.active #landscapeHint{display:none!important}}
+@media(max-aspect-ratio:1/1){
+ #killBanner{top:calc(var(--safe-top) + 50px);font-size:9px;padding:5px 14px}
+ #visionDebug{bottom:calc(var(--safe-bottom) + 116px)}
+}
+#visionDebug{left:50%;bottom:calc(var(--safe-bottom) + 96px)}
+#weaponTray{background:rgba(4,10,13,.34);border-color:rgba(255,255,255,.08);opacity:.72}
+#weaponTray:active{opacity:1}
+#weaponModel{width:min(62vw,700px);height:min(90vh,580px)}
+</style>
+</head>
+<body>
+<div id="app">
+  <video id="camera" autoplay playsinline muted></video>
+  <div class="camera-shade"></div>
+  <div id="scopeOverlay" aria-hidden="true"><div class="scope-ring"></div><div class="scope-cross"><i></i><b></b><em></em></div><div class="scope-label">8× SCOPE</div></div>
+  <canvas id="overlay"></canvas>
+  <div id="gameUi">
+    <div id="landscapeHint">PARA MELHOR VISÃO, GIRE O CELULAR NA HORIZONTAL</div>
+    <div class="topbar">
+      <div class="lw-top-left">
+        <button id="pauseBtn" aria-label="Pausar">❚❚</button>
+        <span id="matchTimer">00:00</span>
+        <small id="sensorBadge">CÂMERA</small>
+      </div>
+      <div class="top-actions"><button class="icon-btn" id="calibrateBtn" aria-label="Centralizar mira">⌖</button><button class="icon-btn" id="settingsBtn" aria-label="Ajustes">⚙</button><button class="icon-btn" id="layoutBtn" aria-label="Ajustar HUD">⌗</button><button class="icon-btn" id="exitBtn" aria-label="Sair">×</button></div>
+    </div>
+    <div id="killBanner"><b>TARGET DOWN</b><span>·</span><em>ALVO</em></div>
+
+    <div id="healthHud" class="hud-item lw-gauge"><b id="healthValue">200</b><div class="track"><i id="healthFill"></i></div></div>
+    <div id="weaponHud" class="hud-item lw-gauge"><b id="ammoValue">12</b><div class="track ammo"><i id="ammoFill"></i></div></div>
+    <b id="weaponName" class="lw-hidden">PISTOLA</b>
+    <span id="weaponIcon" class="lw-hidden"></span>
+
+    <div id="reticle"><div class="reticle-circle"></div><div class="reticle-dot"></div></div>
+    <div id="damagePop"></div>
+    <div id="adsVignette"></div><div id="hitFlash"></div>
+    <div id="weaponModel"></div>
+    <div id="reloadStatus">RECARREGANDO</div>
+
+    <button id="reloadBtn" class="hud-item hud-control"><b>↻</b><span id="reserveValue">48</span></button>
+    <button id="swapBtn" class="hud-item hud-control"><b>⇄</b><span>ARMA</span></button>
+    <button id="aimBtn" class="hud-item hud-control"><b>◎</b><span>AIM</span></button>
+    <button id="fireBtn" class="hud-item hud-control"><b>◉</b><span>FIRE</span></button>
+
+    <div id="visionDebug">CAM —</div>
+    <div id="toast"></div>
+    <div id="layoutBar"><span style="font-size:9px;font-weight:900">HUD</span><input id="hudSize" type="range" min="0.75" max="1.35" step="0.05" value="1" aria-label="Tamanho do HUD"><button id="resetHud">PADRÃO</button><button class="primary" id="saveHud">SALVAR</button></div>
+  </div>
+  <div id="weaponTray"></div>
+  <div id="panel"><div class="card" id="panelContent"></div></div>
+  <div id="endOverlay"><div class="end-card"><div class="eyebrow">LIGHT WARS / RESULTADO</div><h2 id="endTitle">ALVO ELIMINADO</h2><p id="endText"></p><button class="primary" id="endPrimary">CONTINUAR</button><button class="secondary" id="endSecondary">VOLTAR AO MENU</button></div></div>
+</div>
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id);
+const video=$('camera'),canvas=$('overlay'),ctx=canvas.getContext('2d'),panel=$('panel'),panelContent=$('panelContent');
+const COLORS=[{name:'Vermelho',h:0,css:'#ed343d'},{name:'Laranja',h:28,css:'#ff8a24'},{name:'Amarelo',h:55,css:'#f1d633'},{name:'Verde',h:125,css:'#38d66b'},{name:'Ciano',h:180,css:'#26d2ce'},{name:'Azul',h:218,css:'#3686f5'},{name:'Roxo',h:275,css:'#a55bdb'},{name:'Rosa',h:325,css:'#ee63a9'}];
+const WEAPONS=[
+ {id:'pistol',name:'PISTOLA',damage:26,mag:12,reserve:48,rate:290,reload:1250,range:18,ads:1.24,auto:false,svg:'pistol'},
+ {id:'smg',name:'SMG',damage:16,mag:30,reserve:120,rate:105,reload:1600,range:22,ads:1.25,auto:true,svg:'smg'},
+ {id:'rifle',name:'FUZIL',damage:29,mag:30,reserve:120,rate:135,reload:1850,range:42,ads:1.32,auto:true,svg:'rifle'},
+ {id:'shotgun',name:'ESCOPETA',damage:82,mag:6,reserve:36,rate:780,reload:2350,range:11,ads:1.18,auto:false,svg:'shotgun'},
+ {id:'sniper',name:'SNIPER',damage:112,mag:5,reserve:25,rate:1200,reload:2900,range:65,ads:1.52,auto:false,svg:'sniper'}
+];
+const MODES=[{id:'1v1',label:'1 × 1',team:1,cap:2},{id:'2v2',label:'2 × 2',team:2,cap:4},{id:'3v3',label:'3 × 3',team:3,cap:6},{id:'4v4',label:'4 × 4',team:4,cap:8},{id:'FFA',label:'TODOS CONTRA TODOS',team:0,cap:8}];
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const hueDiff=(a,b)=>Math.abs(((a-b+540)%360)-180);
+const angleDiff=(a,b)=>((a-b+540)%360)-180;
+const safeLocal={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+let selectedColor=clamp(Number(safeLocal.get('lw-color',0))||0,0,COLORS.length-1),selectedMode='2v2',nickname=safeLocal.get('lw-name','Jogador'),weaponIndex=0,health=200,targetHealth=200,ammo=WEAPONS.map(w=>w.mag),reserve=WEAPONS.map(w=>w.reserve);
+let inMatch=false,trainingMode='bot',aiming=false,reloading=false,fireHeld=false,lastShot=0,reloadTimer=0,gameRAF=0,lastFrame=0,bot=null,botKills=0,botTime=0,currentDetection=null,damageExpiry=0,damageText='',cameraStream=null,workCanvas=document.createElement('canvas'),workCtx=workCanvas.getContext('2d',{willReadFrequently:true}),flowCanvas=document.createElement('canvas'),flowCtx=flowCanvas.getContext('2d',{willReadFrequently:true}),flowPrevious=null,flowLastAt=0,flowLastShift=0,flowGoodSamples=0,scanAt=0;
+let motionAllowed=false,motionEventSeen=false,orientationBase=null,lastOrientation=null,lastGravity=null,gravityBase=null,deviceYaw=0,devicePitch=0,gyroYaw=0,gyroPitch=0,lastMotionAt=0,lastOrientationAt=0,sensorSamples=0,sensorSensitivity=clamp(Number(safeLocal.get('lw-sensor-sensitivity',1.25))||1.25,.4,2.2),sensorError='',sensorMode='unknown',hasGyroscope=false;
+let paused=false,matchStartAt=0,timerTick=0,bannerTimer=0,debugOn=false;
+const vision={w:0,h:0,prevCol:null,prevRow:null,lastAt:0,ok:false,dx:0,dy:0,quality:0,samples:0,fails:0};
+let cameraGain=clamp(Number(safeLocal.get('lw-camera-gain',1))||1,.35,3);
+const VISION_FOV=58;
+let audioCtx=null,toastTimer=0,layoutMode=false,hudScale=1,hudPositions={};
+let session=null,roomPlayers={},roomStatus='idle',localId=null,hostId=null,roomMode='2v2',roomCode='',onlineReady=false,roomError='',roomOperation=0;
+const DEFAULT_HUD={healthHud:[5,44],weaponHud:[95,44],fireBtn:[85,79],aimBtn:[16,80],reloadBtn:[84,58],swapBtn:[16,58]};
+const savedHud=safeLocal.get('lw-hud-layout',DEFAULT_HUD);hudPositions=Object.fromEntries(Object.entries(DEFAULT_HUD).map(([id,xy])=>{const v=savedHud&&savedHud[id];return[id,Array.isArray(v)&&v.length===2&&v.every(Number.isFinite)?[clamp(v[0],0,100),clamp(v[1],0,100)]:[...xy]]}));hudScale=clamp(Number(safeLocal.get('lw-hud-scale',1))||1,.75,1.4);
+
+function showPanel(html){panelContent.innerHTML=html;panel.classList.remove('hidden');$('gameUi').classList.remove('active')}
+function hidePanel(){panel.classList.add('hidden')}
+function toast(message){const el=$('toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2100)}
+function setStatus(text,kind=''){const el=$('status');if(!el)return;el.textContent=text;el.className='status '+kind}
+function modeInfo(id){return MODES.find(m=>m.id===id)||MODES[1]}
+function colorFor(i){return COLORS[clamp(i|0,0,COLORS.length-1)]}
+function getLocalPlayer(){return roomPlayers[localId]||null}
+function roster(){return Object.values(roomPlayers)}
+function isFriendly(a,b){if(!a||!b)return false;if(roomMode==='FFA')return false;return a.team===b.team}
+function playerCount(){return roster().length}
+function maxPlayers(){return modeInfo(roomMode).cap}
+function weapon(){return WEAPONS[weaponIndex]}
+function weaponSvg(id){
+ const stroke='stroke="#d9e9df" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"';
+ const body=(d)=>`<path d="${d}" fill="#28383b" ${stroke}/>`;
+ let art='';
+ if(id==='pistol')art=`${body('M20 29h112l14 8-8 11H83l-8 31H50l5-30H22z')}${body('M58 49l-5 19h23l8-19')}
+ <path d="M27 35h78" stroke="#9db6ad" stroke-width="2"/><path d="M128 30h30v8h-30z" fill="#52666a"/>`;
+ if(id==='smg')art=`${body('M10 32h148l16 7-8 12H83l-7 27H52l3-27H12z')}${body('M38 49l-7 18h23l8-18')}
+ <path d="M18 30h128" stroke="#9db6ad" stroke-width="3"/><path d="M31 25h38v7H31z" fill="#607579"/>`;
+ if(id==='rifle')art=`${body('M7 34h185l35 7-6 10H96l-9 27H60l4-27H8z')}${body('M53 50l-8 18h29l8-18')}
+ <path d="M24 32h170" stroke="#9db6ad" stroke-width="2"/><path d="M75 28h52v7H75z" fill="#62767a"/><path d="M188 37h46" stroke="#9db6ad" stroke-width="5"/>`;
+ if(id==='shotgun')art=`${body('M3 37h198l27 5-7 10H88l-8 24H56l4-24H4z')}${body('M49 51l-8 16h27l8-16')}
+ <path d="M18 35h180" stroke="#9db6ad" stroke-width="3"/><path d="M198 39h37" stroke="#9db6ad" stroke-width="7"/>`;
+ if(id==='sniper')art=`${body('M3 37h225l32 5-7 10H100l-8 24H67l4-24H4z')}${body('M47 51l-8 16h30l8-16')}
+ <path d="M86 35V20h57v15M95 20V15h39v5" fill="#52666a" stroke="#a9c1ba" stroke-width="3"/><path d="M227 40h40" stroke="#b8cbc4" stroke-width="6"/><path d="M13 36h215" stroke="#9db6ad" stroke-width="2"/>`;
+ return `<svg viewBox="0 0 280 100" aria-hidden="true"><defs><linearGradient id="gunMetal" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#64777a"/><stop offset=".45" stop-color="#243236"/><stop offset="1" stop-color="#0e191d"/></linearGradient></defs><g transform="translate(5 8)">${art}<path d="M108 47h22l-5 24h-19z" fill="#111b1e" stroke="#647579" stroke-width="2"/><g id="magazine"><path d="M139 50h17l-2 26h-16z" fill="#172427" stroke="#93a9a5" stroke-width="2"/><path d="M142 55h10" stroke="#b9cbc6" stroke-width="1.5"/></g><path d="M21 35h12" stroke="#d4e1d9" stroke-width="2"/><path d="M4 30h10" stroke="#c5ff63" stroke-width="2"/></g></svg>`;
+}
+function weaponSceneSvg(id){
+ const cfg={pistol:{muzzle:205,stock:465,optic:false,support:false},smg:{muzzle:150,stock:485,optic:false,support:true},rifle:{muzzle:82,stock:500,optic:true,support:true},shotgun:{muzzle:105,stock:500,optic:false,support:true},sniper:{muzzle:48,stock:505,optic:true,support:true}}[id]||{muzzle:82,stock:500,optic:true,support:true};
+ const support=cfg.support?`<g id="supportArm"><path d="M118 390 L145 316 L214 258 L257 225 L293 244 L282 282 L224 326 L206 390Z" fill="url(#lwSleeve)" stroke="#111a1b" stroke-width="5"/><path d="M146 319 L216 258 L256 236 L272 251 L237 287 L182 344Z" fill="#35464a"/><path d="M238 242 Q252 220 279 215 L304 220 Q318 231 304 246 L282 264 Q260 270 244 259Z" fill="url(#lwGlove)" stroke="#121b1e" stroke-width="4"/><path d="M254 237 L292 232 M251 247 L286 245" stroke="#899792" stroke-width="4" stroke-linecap="round"/></g>`:'';
+ const muzzleX=cfg.muzzle;
+ const optic=cfg.optic?`<g><path d="M285 150 L294 118 L371 118 L382 151" fill="#1b282b" stroke="#90a49d" stroke-width="4"/><rect x="300" y="105" width="55" height="16" rx="5" fill="#42575b" stroke="#aabcb4" stroke-width="3"/><path d="M327 105V92" stroke="#d6e2d9" stroke-width="5"/></g>`:'';
+ const silencer=id==='sniper'?`<path d="M${muzzleX-44} 160 H${muzzleX+8} V188 H${muzzleX-44}Z" fill="#1a2427" stroke="#9aaca7" stroke-width="3"/>`:'';
+ let bodyColor=id==='pistol'?'#3a494b':id==='sniper'?'#29383c':'#303f42';
+ return `<svg viewBox="0 0 600 390" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><defs>
+ <linearGradient id="lwSleeve" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#53655d"/><stop offset=".46" stop-color="#263735"/><stop offset="1" stop-color="#111d20"/></linearGradient>
+ <linearGradient id="lwGlove" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#59645d"/><stop offset=".6" stop-color="#293633"/><stop offset="1" stop-color="#10191b"/></linearGradient>
+ <linearGradient id="lwGun" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#81918a"/><stop offset=".22" stop-color="${bodyColor}"/><stop offset="1" stop-color="#10191c"/></linearGradient>
+ <linearGradient id="lwMetal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b4c2bb"/><stop offset=".5" stop-color="#526268"/><stop offset="1" stop-color="#1a272b"/></linearGradient><filter id="lwShadow" x="-20%" y="-20%" width="150%" height="160%"><feDropShadow dx="0" dy="6" stdDeviation="5" flood-color="#000" flood-opacity=".5"/></filter>
+ </defs>
+ <g id="arms">${support}<path d="M600 390 L600 300 L543 267 L487 239 L454 222 L420 238 L430 279 L478 313 L511 390Z" fill="url(#lwSleeve)" stroke="#111a1b" stroke-width="5"/><path d="M553 279 L492 248 L463 239 L445 258 L490 293 L565 335Z" fill="#35464a"/><path d="M421 226 Q434 208 461 207 L487 215 Q504 228 490 244 L464 261 Q443 263 427 250Z" fill="url(#lwGlove)" stroke="#111a1b" stroke-width="4"/><path d="M442 220 L480 225 M437 232 L475 239" stroke="#899792" stroke-width="4" stroke-linecap="round"/></g>
+ <g id="weaponGun" filter="url(#lwShadow)">
+ <path d="M${muzzleX+4} 162 L235 154 L421 166 L${cfg.stock} 183 L${cfg.stock-2} 213 L418 229 L286 218 L248 233 L220 217 L221 194 L${muzzleX+4} 190Z" fill="url(#lwGun)" stroke="#0b1316" stroke-width="6" stroke-linejoin="round"/>
+ <path d="M${muzzleX} 163 H241 V184 H${muzzleX}Z" fill="#172428" stroke="#9eada8" stroke-width="3"/><path d="M${muzzleX-12} 158 H${muzzleX+13} V190 H${muzzleX-12}Z" fill="#647477" stroke="#d0d9d2" stroke-width="3"/>
+ <path d="M235 159 L425 170 L431 180 L245 173Z" fill="#81918b" opacity=".62"/><path d="M248 181 H433" stroke="#101a1d" stroke-width="5"/><path d="M252 188 H408" stroke="#a4b3ad" stroke-width="2" opacity=".75"/>
+ <path d="M${cfg.stock-58} 183 L${cfg.stock} 179 L${cfg.stock+15} 197 L${cfg.stock-3} 223 L${cfg.stock-62} 215Z" fill="#202d31" stroke="#10191c" stroke-width="5"/><path d="M${cfg.stock-4} 184 L${cfg.stock+7} 198 L${cfg.stock-4} 215" stroke="#788985" stroke-width="3" fill="none"/>
+ <path d="M341 211 L379 215 L367 281 L337 284 L326 261Z" fill="#152124" stroke="#81918b" stroke-width="4"/><path d="M348 225 L365 226 L356 267" stroke="#647873" stroke-width="3" fill="none"/>
+ <path d="M311 221 L343 220 L340 267 L319 267Z" fill="#1c292c" stroke="#96a9a1" stroke-width="4"/>
+ <g id="weaponBolt"><path d="M281 153 H410" stroke="#121b1f" stroke-width="12" stroke-linecap="round"/><path d="M282 151 H408" stroke="#9aa9a3" stroke-width="2" stroke-linecap="round"/><path d="M397 145 h18 v15 h-18z" fill="#667976" stroke="#0b1418" stroke-width="2"/></g>
+ ${optic}
+ <g id="weaponMagazine"><path d="M286 218 L324 221 L320 284 L300 293 L285 281Z" fill="#172326" stroke="#9aac9f" stroke-width="4"/><path d="M294 231 L316 234 M292 244 L314 247 M290 258 L312 261" stroke="#566b68" stroke-width="3"/></g>
+ <path d="M238 195 L268 197 L271 211 L241 210" fill="#101a1d" stroke="#90a19a" stroke-width="3"/>
+ <path d="M${muzzleX+22} 168 L${muzzleX+68} 168" stroke="#b6c5bd" stroke-width="3" opacity=".75"/>
+ ${silencer}
+ <path d="M242 146 H278" stroke="#c5ff63" stroke-width="3" opacity=".85"/>
+ </g>
+ <g id="weaponHand"><path d="M385 214 Q401 198 423 211 L440 230 L427 254 Q410 265 387 248 L370 236Z" fill="url(#lwGlove)" stroke="#10191c" stroke-width="4"/><path d="M397 219 L424 231 M393 231 L418 243" stroke="#9aa69e" stroke-width="3" stroke-linecap="round"/></g>
+ <path d="M520 350 L555 390 M166 345 L151 390" stroke="#71837b" stroke-width="6" opacity=".45"/>
+ </svg>`;
+}
+function updateWeaponUI(){
+ const w=weapon(),mag=Math.max(1,w.mag);
+ $('ammoValue').textContent=ammo[weaponIndex];
+ const rv=$('reserveValue');if(rv)rv.textContent=reserve[weaponIndex];
+ $('ammoFill').style.height=clamp(ammo[weaponIndex]/mag*100,0,100)+'%';
+ const nm=$('weaponName');if(nm)nm.textContent=w.name;
+ const model=$('weaponModel');
+ model.className='weapon-'+w.id+(aiming?' aim':'')+(reloading?' reload':'');
+ model.innerHTML=weaponSceneSvg(w.id);
+ $('weaponTray').innerHTML=WEAPONS.map((x,i)=>`<button data-weapon="${i}" class="${i===weaponIndex?'active':''}">${x.name.slice(0,4)}</button>`).join('');
+ $('weaponTray').querySelectorAll('[data-weapon]').forEach(b=>b.onclick=()=>setWeapon(+b.dataset.weapon));
+}
+function updateHealthUI(){
+ const hp=clamp(health,0,200);
+ $('healthValue').textContent=Math.max(0,Math.round(health));
+ $('healthFill').style.height=(hp/2)+'%';
+ $('healthFill').style.background=health<60?'linear-gradient(180deg,#fff,#ff6b78)':'linear-gradient(180deg,#fff,#d8f7c0)';
+ $('healthValue').style.color=health<60?'#ff9aa3':'#fff';
+}
+function updateAimUI(){
+ $('reticle').classList.toggle('ads',aiming);$('aimBtn').classList.toggle('active',aiming);
+ const model=$('weaponModel');model.classList.toggle('aim',aiming);
+ $('adsVignette').classList.toggle('active',aiming&&weapon().id==='rifle');
+ const scope=$('scopeOverlay'),rifle=aiming&&weapon().id==='rifle',sniper=aiming&&weapon().id==='sniper';
+ $('gameUi').classList.toggle('scope-rifle',rifle);$('gameUi').classList.toggle('scope-sniper',sniper);
+ scope.classList.toggle('active',rifle||sniper);scope.classList.toggle('scope-2x',rifle);scope.classList.toggle('scope-8x',sniper);
+ video.style.transform=`scale(${sniper?8:rifle?2:1})`;
+ $('scopeOverlay').querySelector('.scope-label').textContent=sniper?'8× SCOPE':'2× SCOPE';
+}
+function showDamage(amount,dist,tag=''){damageText=`−${Math.round(amount)}${tag?' · '+tag:''}`;$('damagePop').textContent=damageText;$('damagePop').classList.remove('show');void $('damagePop').offsetWidth;$('damagePop').classList.add('show');damageExpiry=performance.now()+850;}
+function resizeCanvas(){const dpr=Math.min(devicePixelRatio||1,2),w=innerWidth,h=innerHeight;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);canvas.style.width=w+'px';canvas.style.height=h+'px';ctx.setTransform(dpr,0,0,dpr,0,0);}
+function applyHudLayout(){for(const [id,xy] of Object.entries(hudPositions)){const el=$(id);if(!el)continue;el.style.left=xy[0]+'%';el.style.top=xy[1]+'%';el.style.right='auto';el.style.bottom='auto';el.style.setProperty('--scale',hudScale);el.style.scale=String(hudScale)}}
+function setupHudDrag(){document.querySelectorAll('.hud-item').forEach(el=>{let drag=null;el.addEventListener('pointerdown',e=>{if(!layoutMode)return;e.preventDefault();el.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,left:parseFloat(el.style.left)||50,top:parseFloat(el.style.top)||50};el.classList.add('dragging')});el.addEventListener('pointermove',e=>{if(!layoutMode||!drag)return;const nx=clamp(drag.left+(e.clientX-drag.x)/innerWidth*100,5,95),ny=clamp(drag.top+(e.clientY-drag.y)/innerHeight*100,5,95);el.style.left=nx+'%';el.style.top=ny+'%';hudPositions[el.id]=[nx,ny]});const done=()=>{drag=null;el.classList.remove('dragging')};el.addEventListener('pointerup',done);el.addEventListener('pointercancel',done)});}
+function setLayout(on){layoutMode=on;$('gameUi').classList.toggle('layout-edit',on);$('layoutBar').classList.toggle('active',on);$('layoutBtn').textContent=on?'✓':'⌗';toast(on?'Arraste os elementos do HUD':'HUD fechado');}
+function resetLayout(){hudPositions=JSON.parse(JSON.stringify(DEFAULT_HUD));hudScale=1;$('hudSize').value=1;applyHudLayout()}
+function saveLayout(){safeLocal.set('lw-hud-layout',hudPositions);safeLocal.set('lw-hud-scale',hudScale);setLayout(false);toast('HUD salvo neste aparelho')}
+
+function menu(){
+ stopGame(true);showPanel(`<div class="eyebrow">REALIDADE AUMENTADA / LASER TAG DIGITAL</div><h1 class="logo">LIGHT <span>WARS</span><br>AR</h1><p class="subtitle">Jogo em primeira pessoa sobre a imagem da câmera. A mira vem do movimento do aparelho: a câmera mede o deslocamento da imagem e vira giro. Não precisa de giroscópio, bússola nem ARCore — e não existe arrastar o dedo na tela.</p>
+ <div class="section-label">JOGADOR</div><input class="field" id="nickInput" maxlength="14" placeholder="Seu apelido" value="${escapeHtml(nickname)}">
+ <div class="section-label">SUA COR DE CAMISA NO ONLINE / COR DO ALVO NO TREINO</div><div class="swatches" id="colorSwatches">${COLORS.map((c,i)=>`<button class="swatch ${i===selectedColor?'selected':''}" data-color="${i}" title="${c.name}" aria-label="${c.name}" style="background:${c.css}"></button>`).join('')}</div>
+ <div class="camera-box"><div class="camera-box-head"><b>CÂMERA (OBRIGATÓRIA)</b><span class="camera-indicator" id="cameraIndicator">DESLIGADA</span></div><div class="camera-box-head" style="margin-top:8px"><b>MIRA</b><span class="camera-indicator" id="sensorIndicator">CÂMERA</span></div><p id="sensorHelp">A mira usa a câmera como sensor de giro: gire o celular e a imagem desliza, e esse deslocamento vira o ângulo da mira. Se o aparelho tiver acelerômetro, ele ajuda no eixo de altura. O toque na tela nunca move a mira.</p><p id="cameraHelp">Toque para liberar a câmera traseira. Precisa de endereço HTTPS. Jogue em ambiente iluminado e com detalhes na parede — superfície lisa e branca deixa a mira imprecisa.</p><button class="secondary" id="cameraMenuBtn">LIBERAR CÂMERA</button></div>
+ <div class="section-label">TREINAMENTO</div><div class="grid2"><button class="option" id="trainBot"><strong>◉ BOT VIRTUAL</strong><span>Alvo holográfico que se move e revida</span></button><button class="option" id="trainColor"><strong>◎ ALVO POR COR</strong><span>Detecta uma camisa colorida com a câmera</span></button></div>
+ <div class="section-label">SALAS ONLINE · SERVIDOR</div><div class="grid2">${MODES.map(m=>`<button class="option ${selectedMode===m.id?'selected':''}" data-mode="${m.id}"><strong>${m.label}</strong><span>${m.id==='FFA'?'Até 8 jogadores':m.cap+' jogadores · times equilibrados'}</span></button>`).join('')}</div>
+ <button class="primary" id="createRoomBtn">＋ CRIAR SALA</button><div class="row"><input class="field" id="joinCodeInput" maxlength="6" placeholder="CÓDIGO DA SALA" autocorrect="off" spellcheck="false" autocomplete="off" autocapitalize="characters"><button class="secondary" id="joinRoomBtn" style="width:34%;margin-top:0">ENTRAR</button></div>
+ <div class="network-hint">No online, cada jogador usa uma camisa lisa, colorida e bem iluminada. Mire apenas no tronco. Os aparelhos entram pelo mesmo servidor seguro WSS. As mensagens da partida passam pelo servidor, sem depender de conexão direta entre celulares nem de TURN. Câmera e sensores precisam de HTTPS. Para partidas online, use a publicação completa do jogo com o servidor de salas incluído no pacote. Tudo é virtual, sem disparos físicos.</div><div class="status" id="status">Servidor WebSocket será verificado ao criar ou entrar em sala.</div>`);
+ $('nickInput').oninput=e=>{nickname=e.target.value.slice(0,14);safeLocal.set('lw-name',nickname)};
+ $('colorSwatches').querySelectorAll('[data-color]').forEach(b=>b.onclick=()=>{selectedColor=+b.dataset.color;safeLocal.set('lw-color',selectedColor);$('colorSwatches').querySelectorAll('.swatch').forEach(x=>x.classList.toggle('selected',x===b))});
+ panelContent.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{selectedMode=b.dataset.mode;panelContent.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('selected',x===b))});
+ $('cameraMenuBtn').onclick=activateCameraFromMenu;updateCameraMenuState();
+ $('trainBot').onclick=()=>launchGame('bot');$('trainColor').onclick=()=>launchGame('color');$('createRoomBtn').onclick=createRoom;$('joinRoomBtn').onclick=()=>joinRoom($('joinCodeInput').value);
+}
+function escapeHtml(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function roomsCleanup(){
+ roomOperation++;
+ if(session){try{if(session.isHost){for(const c of session.connections.values()){try{c.send({type:'roomClosed'});c.close()}catch{}}}else{session.connToHost?.close()}}catch{}}
+ try{if(session?.peer&&session.peer.readyState!==WebSocket.CLOSED)session.peer.close()}catch{}
+ if(session?.joinTimer)clearTimeout(session.joinTimer);session=null;roomPlayers={};roomStatus='idle';localId=null;hostId=null;onlineReady=false;
+}
+function makeProfile(id,team='A'){return{id,name:(nickname||'Jogador').trim().slice(0,14)||'Jogador',color:selectedColor,team,ready:false,health:200,alive:true,kills:0}}
+const wsPath=window.LW_WS_PATH||'/ws';
+// Servidor de salas: por padrão, o mesmo endereço da página.
+// Se o jogo ficar num host estático (Netlify) e o Node em outro, coloque ANTES do script do jogo:
+//   <script>window.LW_WS_URL='https://seu-servidor.onrender.com'<\/script>
+function serverOrigin(){return String(window.LW_WS_URL||'').replace(/\/+$/,'')}
+function apiBase(){const o=serverOrigin();if(!o)return location.origin;return o.replace(/^ws(s?):\/\//,'http$1://').replace(/^wss:\/\//,'https://').replace(/^ws:\/\//,'http://')}
+function wsUrl(){
+ const o=serverOrigin();
+ if(!o)return `${location.protocol==='https:'?'wss:':'ws:'}//${location.host}${wsPath}`;
+ const base=o.replace(/^https:\/\//,'wss://').replace(/^http:\/\//,'ws://').replace(/^wss?\/\//,(m)=>m);
+ return (base.startsWith('ws')?base:'wss://'+base.replace(/^[a-z]+:\/\//,''))+wsPath;
+}
+function sendSocket(ws,payload){if(ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(payload));}
+function makeRelayConnection(peer,sendFn,closeFn){
+ const callbacks={open:[],data:[],close:[],error:[]};
+ const relay={peer,open:true,on(event,fn){(callbacks[event]||(callbacks[event]=[])).push(fn);return this},send(data){if(this.open)sendFn(data)},close(){if(!this.open)return;this.open=false;closeFn?.()},_emit(event,data){if(event==='close')this.open=false;(callbacks[event]||[]).forEach(fn=>{try{fn(data)}catch(e){console.warn('Relay callback',e)}})}};
+ return relay;
+}
+async function checkSignalingEndpoint(){
+ try{const r=await fetch(`${apiBase()}/health?ts=${Date.now()}`,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const data=await r.json();if(!data.ok||data.service!=='light-wars-ar'||data.transport!=='websocket')throw new Error('Serviço WebSocket não reconhecido');return true}
+ catch(e){console.error('Room server preflight failed',e);showError(`O servidor online não respondeu em /health. O endereço abriu, mas o serviço Node/WebSocket não está ativo. Publique o pacote completo e habilite WebSocket no host. (${e.message})`,true);return false}
+}
+function roomServerError(code){const map={ROOM_NOT_FOUND:'Não encontrei essa sala. Confira o código e peça ao anfitrião para criá-la novamente.',ROOM_FULL:'A sala já atingiu o limite de jogadores desse modo.',ROOM_STARTED:'A sala já está em partida ou encerrada. Peça ao anfitrião para abrir uma nova sala.',BAD_CODE:'O código precisa ter seis caracteres.',BAD_MODE:'Modo de partida inválido.',ALREADY_IN_ROOM:'Este aparelho já está conectado a uma sala.',NOT_IN_ROOM:'Sua conexão não está mais vinculada a uma sala.',NOT_HOST:'Somente o anfitrião pode fazer isso.',SERVER_ERROR:'O servidor encontrou um erro ao processar a sala.'};return map[code]||'Falha na conexão com o servidor de salas.'}
+function createHostPeer(){
+ let ws;try{ws=new WebSocket(wsUrl())}catch(e){showError('Este navegador não conseguiu iniciar WebSocket seguro. Abra a URL HTTPS no Chrome ou Safari atualizado.',true);return}
+ session={peer:ws,isHost:true,connections:new Map(),connToHost:null};let created=false;
+ const timer=setTimeout(()=>{if(session?.peer===ws&&!created){roomsCleanup();showError('O servidor WebSocket não respondeu a tempo. Confira se o serviço Node está ativo.',true)}},15000);
+ ws.onopen=()=>{if(session?.peer!==ws)return;sendSocket(ws,{action:'create',mode:roomMode,profile:makeProfile('pending','A')})};
+ ws.onmessage=event=>{
+  let msg;try{msg=JSON.parse(event.data)}catch{return}if(session?.peer!==ws)return;
+  if(msg.type==='created'){created=true;clearTimeout(timer);roomCode=msg.code;localId=msg.id;hostId=msg.id;roomPlayers={[localId]:makeProfile(localId,'A')};roomStatus='lobby';renderLobby();return}
+  if(msg.type==='error'){clearTimeout(timer);roomsCleanup();showError(roomServerError(msg.code),true);return}
+  if(msg.type==='guestJoined'){
+   const id=String(msg.id);if(session.connections.has(id))return;
+   const conn=makeRelayConnection(id,data=>sendSocket(ws,{action:'to',target:id,data}),()=>sendSocket(ws,{action:'kick',target:id}));
+   session.connections.set(id,conn);
+   conn.on('open',()=>{console.info('Jogador conectado pelo relay:',id);if(!inMatch&&!panel.classList.contains('hidden'))renderLobby()});
+   conn.on('data',data=>handleHostMessage(id,data,conn));
+   conn.on('close',()=>{if(!session?.isHost)return;delete roomPlayers[id];session.connections.delete(id);broadcastSnapshot();if(roomStatus==='playing')checkWinner()});
+   conn._emit('open');
+   return;
+  }
+  if(msg.type==='guestMessage'){const conn=session.connections.get(String(msg.from));if(conn)conn._emit('data',msg.data);return}
+  if(msg.type==='guestLeft'){const conn=session.connections.get(String(msg.id));if(conn)conn._emit('close');return}
+  if(msg.type==='roomClosed'){if(inMatch)endMatch('O servidor encerrou a sala.');else{roomsCleanup();showError('O servidor encerrou a sala.',true)}}
+ };
+ ws.onerror=()=>{if(session?.peer===ws){clearTimeout(timer);roomsCleanup();showError('Falha ao abrir o canal WSS. Verifique HTTPS, WebSocket e a conexão com a internet.',true)}};
+ ws.onclose=()=>{if(session?.peer===ws){clearTimeout(timer);if(inMatch)endMatch('Conexão com o servidor perdida.');else{roomsCleanup();showError('A conexão com o servidor de salas foi encerrada.',true)}}};
+}
+async function createRoom(){
+ roomsCleanup();const operation=roomOperation;
+ nickname=(($('nickInput')?.value||nickname).trim().slice(0,14)||'Jogador');safeLocal.set('lw-name',nickname);roomMode=selectedMode;roomCode='';
+ showConnecting('CRIANDO SALA','Verificando o servidor e reservando um código exclusivo...');
+ if(!location.hostname){showError('Para abrir salas online, publique o pacote Node completo em HTTPS. O arquivo HTML isolado não contém o servidor WebSocket.',true);return}
+ if(!('WebSocket'in window)){showError('Este navegador não oferece suporte a WebSocket. Atualize o Chrome ou Safari.',true);return}
+ if(!(await checkSignalingEndpoint())||operation!==roomOperation)return;createHostPeer();
+}
+async function joinRoom(code){
+ code=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);if(code.length!==6){toast('Digite os 6 caracteres do código');return}
+ roomsCleanup();const operation=roomOperation;
+ nickname=(($('nickInput')?.value||nickname).trim().slice(0,14)||'Jogador');safeLocal.set('lw-name',nickname);roomCode=code;showConnecting('ENTRANDO NA SALA',`Verificando a sala ${code} no servidor...`);
+ if(!location.hostname){showError('Para entrar em salas online, abra a URL HTTPS publicada com o servidor WebSocket. O arquivo HTML isolado não possui servidor de salas.',true);return}
+ if(!('WebSocket'in window)){showError('Este navegador não oferece suporte a WebSocket. Atualize o Chrome ou Safari.',true);return}
+ if(!(await checkSignalingEndpoint())||operation!==roomOperation)return;
+ let ws;try{ws=new WebSocket(wsUrl())}catch(e){showError('Não foi possível abrir o canal seguro: '+e.message,true);return}
+ session={peer:ws,isHost:false,connections:new Map(),connToHost:null,lobbyAcknowledged:false};let joined=false;
+ const totalTimer=setTimeout(()=>{if(session?.peer===ws&&!session.lobbyAcknowledged){roomsCleanup();showError('O servidor não confirmou sua entrada. Confira o código e tente novamente.',true)}},22000);session.joinTimer=totalTimer;
+ ws.onopen=()=>{if(session?.peer!==ws)return;sendSocket(ws,{action:'join',code,profile:makeProfile('pending')})};
+ ws.onmessage=event=>{
+  let msg;try{msg=JSON.parse(event.data)}catch{return}if(session?.peer!==ws)return;
+  if(msg.type==='joined'){
+   joined=true;localId=msg.id;hostId=msg.hostId;roomMode=msg.mode||roomMode;roomCode=msg.code||code;
+   const conn=makeRelayConnection(hostId,data=>sendSocket(ws,{action:'message',data}),()=>sendSocket(ws,{action:'leave'}));session.connToHost=conn;
+   conn.on('data',data=>handleGuestMessage(data));conn._emit('open');conn.send({type:'hello',profile:makeProfile(localId)});
+   setStatus('Canal seguro aberto. Aguardando a confirmação do anfitrião...','good');return;
+  }
+  if(msg.type==='hostMessage'){session.connToHost?._emit('data',msg.data);return}
+  if(msg.type==='error'){clearTimeout(totalTimer);const message=roomServerError(msg.code);roomsCleanup();showError(message,true);return}
+  if(msg.type==='roomClosed'){if(inMatch)endMatch('O anfitrião encerrou a sala.');else{roomsCleanup();showError('O anfitrião encerrou a sala.',true)}}
+ };
+ ws.onerror=()=>{if(session?.peer===ws){clearTimeout(totalTimer);roomsCleanup();showError('Falha no WebSocket seguro. Confira a internet e se o servidor aceita conexões WSS.',true)}};
+ ws.onclose=()=>{if(session?.peer===ws){clearTimeout(totalTimer);if(inMatch)endMatch('Conexão com a sala perdida.');else{roomsCleanup();showError(joined?'A conexão com a sala foi encerrada.':'O servidor encerrou a tentativa de entrada.',true)}}};
+}
+function showConnecting(title,text){showPanel(`<div class="eyebrow">LIGHT WARS / REDE</div><h2 class="logo" style="font-size:27px">${title}</h2><p class="subtitle">${text}</p><div class="mini-stat"><b>...</b><small>CONEXÃO SEGURA</small></div><button class="back" id="cancelConnect">CANCELAR</button>`);$('cancelConnect').onclick=()=>{roomsCleanup();menu()}}
+function showError(text,force=false){if(!force&&!panel.classList.contains('hidden')&&$('status'))setStatus(text,'error');else{showPanel(`<div class="eyebrow">LIGHT WARS / REDE</div><h2 class="logo" style="font-size:27px">NÃO CONECTOU</h2><p class="subtitle">${escapeHtml(text)}</p><button class="primary" id="retryHome">VOLTAR AO MENU</button>`);$('retryHome').onclick=()=>{roomsCleanup();menu()}}}
+function pickUniqueColor(requested,exceptId=null){const used=new Set(Object.values(roomPlayers).filter(p=>p.id!==exceptId).map(p=>p.color));if(!used.has(requested))return requested;for(let i=0;i<COLORS.length;i++)if(!used.has(i))return i;return requested}
+function assignTeam(){if(roomMode==='FFA')return 'FFA';const teamMax=modeInfo(roomMode).team;const a=roster().filter(p=>p.team==='A').length,b=roster().filter(p=>p.team==='B').length;if(a<teamMax&&a<=b)return'A';if(b<teamMax)return'B';return a<=b?'A':'B'}
+function handleHostMessage(from,data,conn){if(!session?.isHost||!data||typeof data!=='object')return;
+ if(data.type==='hello'){
+  if(roomPlayers[from]){conn.send({type:'welcome',selfId:from,hostId,mode:roomMode,code:roomCode,players:roster(),status:roomStatus});return}
+  if(roomStatus!=='lobby'){conn.send({type:'reject',reason:'A partida já começou. Entre na próxima rodada.'});conn.close();return}
+  if(playerCount()>=maxPlayers()){conn.send({type:'reject',reason:'Sala cheia'});conn.close();return}
+  const p=data.profile||{},color=pickUniqueColor(clamp(+p.color||0,0,7));const player={id:from,name:String(p.name||'Jogador').slice(0,14),color,team:assignTeam(),ready:false,health:200,alive:true,kills:0};roomPlayers[from]=player;
+  conn.send({type:'welcome',selfId:from,hostId,mode:roomMode,code:roomCode,players:roster(),status:roomStatus});broadcastSnapshot();
+  if(color!==(p.color|0))conn.send({type:'notice',text:`Sua cor foi alterada para ${colorFor(color).name} para não repetir.`});
+ }else if(data.type==='ready'){
+  if(roomPlayers[from]){roomPlayers[from].ready=!!data.value;broadcastSnapshot()}
+ }else if(data.type==='team'){
+  if(roomPlayers[from]&&roomMode!=='FFA'){const next=roomPlayers[from].team==='A'?'B':'A',count=roster().filter(p=>p.team===next).length;if(count<modeInfo(roomMode).team)roomPlayers[from].team=next;broadcastSnapshot()}
+ }else if(data.type==='shot'){
+  const shooter=roomPlayers[from],target=roomPlayers[data.targetId];if(roomStatus!=='playing'||!shooter?.alive||!target?.alive||!shooter||!target||shooter.id===target.id||isFriendly(shooter,target))return;
+  const amount=clamp(Math.round(+data.damage||0),1,150);target.health=Math.max(0,target.health-amount);let killed=false;if(target.health<=0){target.alive=false;killed=true;shooter.kills=(shooter.kills||0)+1}
+  broadcastSnapshot({event:{kind:'damage',targetId:target.id,shooterId:shooter.id,amount,distance:clamp(+data.distance||0,0,99),weapon:String(data.weapon||''),killed}});checkWinner();
+ }else if(data.type==='leave'){
+  delete roomPlayers[from];session.connections.delete(from);broadcastSnapshot();
+ }
+}
+function handleGuestMessage(data){if(!data||typeof data!=='object')return;
+ if(data.type==='welcome'||data.type==='snapshot'){
+  if(session&&!session.isHost){session.lobbyAcknowledged=true;clearTimeout(session.joinTimer)}
+  if(data.selfId)localId=data.selfId;if(data.hostId)hostId=data.hostId;if(data.mode)roomMode=data.mode;if(data.code)roomCode=data.code;
+  roomPlayers={};(data.players||[]).forEach(p=>roomPlayers[p.id]=p);roomStatus=data.status||roomStatus;
+  if(data.type==='welcome'||(!inMatch&&!$('endOverlay').classList.contains('active')))renderLobby();else syncRoomView(data.event);
+  const mine=getLocalPlayer();
+  if(roomStatus==='playing'&&!inMatch&&mine?.alive)launchGame('online',true);
+  if(roomStatus==='finished'&&inMatch)showEnd('PARTIDA ENCERRADA','A rodada terminou. Confira o resultado na sala.','VOLTAR À SALA');
+ }else if(data.type==='start'){
+  roomStatus='playing';roomPlayers={};(data.players||[]).forEach(p=>roomPlayers[p.id]=p);if(!inMatch)launchGame('online',true);
+ }else if(data.type==='reject'){if(session?.joinTimer)clearTimeout(session.joinTimer);if(session)session.lobbyAcknowledged=true;roomsCleanup();showError(data.reason||'Sala indisponível',true);}
+ else if(data.type==='notice')toast(data.text||'Aviso da sala');
+ else if(data.type==='roomClosed'){if(inMatch)endMatch('O anfitrião encerrou a sala.');else{roomsCleanup();showError('O anfitrião encerrou a sala.',true)}}
+}
+function sendToHost(data){if(session?.isHost){handleHostMessage(localId,data,null)}else if(session?.connToHost?.open){session.connToHost.send(data)}}
+function broadcastSnapshot(extra={}){if(!session?.isHost)return;const message={type:'snapshot',selfId:null,hostId,mode:roomMode,code:roomCode,status:roomStatus,players:roster(),...extra};for(const c of session.connections.values())if(c.open)try{c.send(message)}catch(e){console.warn(e)}if(!inMatch&&!$('endOverlay').classList.contains('active'))renderLobby();else syncRoomView(extra.event)}
+function syncRoomView(event){if(!inMatch)return;const me=getLocalPlayer();if(me){health=me.health;updateHealthUI();if(!me.alive&&health<=0&&!$('endOverlay').classList.contains('active'))showEnd('VOCÊ FOI ELIMINADO','Você saiu desta rodada. Aguarde a próxima ou volte à sala.','VOLTAR À SALA');}
+ if(event?.kind==='damage'&&event.targetId===localId){showDamage(event.amount,event.distance,'DANO RECEBIDO');$('hitFlash').classList.remove('active');void $('hitFlash').offsetWidth;$('hitFlash').classList.add('active');navigator.vibrate?.(90)}
+ if(roomStatus==='finished'&&!$('endOverlay').classList.contains('active'))showEnd('FIM DE PARTIDA','A rodada terminou.','VOLTAR À SALA');
+}
+function lobbyPlayerHTML(p){const c=colorFor(p.color);return `<div class="player"><i class="dot" style="background:${c.css}"></i><div class="who"><b>${escapeHtml(p.name)} ${p.id===localId?'(você)':''}</b><small>${roomMode==='FFA'?'Todos contra todos':'Time '+p.team} · ${c.name}</small></div><span class="${p.ready?'ready':'wait'}">${p.ready?'PRONTO':'AGUARDANDO'}</span></div>`}
+function renderLobby(){if(!session)return;const me=getLocalPlayer(),host=!!session.isHost,all=roster(),allReady=all.length>=2&&all.every(p=>p.ready),canStart=host&&allReady&&(roomStatus==='lobby'||roomStatus==='finished');
+ showPanel(`<div class="eyebrow">LIGHT WARS / SALA ONLINE</div><h2 class="logo" style="font-size:29px">SALA <span>${roomCode}</span></h2><p class="subtitle">${host?'Você é o anfitrião. Compartilhe o código com seus amigos.':'Conectado ao anfitrião. Prepare sua câmera para entrar na rodada.'}</p><div class="room-code" id="roomCodeDisplay">${roomCode}</div><button class="secondary" id="copyCodeBtn">COPIAR CÓDIGO</button><div class="section-label">JOGADORES · ${all.length}/${maxPlayers()} · ${roomMode}</div><div class="player-list" id="playerList">${all.map(lobbyPlayerHTML).join('')}</div><div class="row"><div class="mini-stat"><b>${all.length}</b><small>NA SALA</small></div><div class="mini-stat"><b>${allReady?'SIM':'NÃO'}</b><small> TODOS PRONTOS</small></div></div><button class="primary" id="readyBtn">${me?.ready?'✓ PRONTO — CANCELAR':'ABRIR CÂMERA E FICAR PRONTO'}</button>${roomMode!=='FFA'?'<button class="secondary" id="teamBtn">TROCAR DE TIME</button>':''}${host?`<button class="primary" id="startOnlineBtn" ${canStart?'':'disabled'}>${roomStatus==='finished'?'REINICIAR RODADA':'INICIAR PARTIDA'}</button>`:'<div class="note">O anfitrião inicia quando pelo menos duas pessoas estiverem conectadas e prontas.</div>'}<div class="status ${roomStatus==='playing'?'good':''}" id="status">${roomStatus==='playing'?'Partida em andamento — aguarde a próxima rodada.':roomStatus==='finished'?'Rodada encerrada. O anfitrião pode reiniciar.':host?'Aguardando amigos...':'Aguardando o anfitrião...'}</div><button class="back" id="leaveRoomBtn">SAIR DA SALA</button>`);
+ $('copyCodeBtn').onclick=()=>{const s=roomCode;if(navigator.clipboard?.writeText)navigator.clipboard.writeText(s).then(()=>toast('Código copiado')).catch(()=>toast('Código: '+s));else toast('Código: '+s)};
+ $('readyBtn').onclick=async()=>{const p=getLocalPlayer();if(!p)return;if(!p.ready){const ok=await ensureCameraAndSensors();if(!ok){toast('A partida online precisa da câmera liberada. Confira HTTPS e permissões.');return}p.ready=true;onlineReady=true;}else{p.ready=false;onlineReady=false;}if(session.isHost)broadcastSnapshot();else sendToHost({type:'ready',value:p.ready});renderLobby()};
+ $('teamBtn')?.addEventListener('click',()=>{if(session.isHost){const p=getLocalPlayer(),next=p.team==='A'?'B':'A',count=roster().filter(x=>x.team===next).length;if(count<modeInfo(roomMode).team){p.team=next;broadcastSnapshot()}else toast('Esse time já está cheio')}else sendToHost({type:'team'})});
+ $('startOnlineBtn')?.addEventListener('click',()=>startOnlineMatch());$('leaveRoomBtn').onclick=()=>{roomsCleanup();if(inMatch)endMatch('Você saiu da sala.');else menu()};
+}
+function setServerRoomStatus(status){if(session?.isHost)sendSocket(session.peer,{action:'status',status})}
+function startOnlineMatch(){if(!session?.isHost)return;const all=roster();if(all.length<2||!all.every(p=>p.ready)){toast('Todos precisam ficar prontos');return}roomStatus='playing';setServerRoomStatus('playing');all.forEach(p=>{p.health=200;p.alive=true;p.kills=0});broadcastSnapshot();launchGame('online',true)}
+function checkWinner(){if(!session?.isHost||roomStatus!=='playing')return;const alive=roster().filter(p=>p.alive);if(roomMode==='FFA'){if(alive.length<=1){roomStatus='finished';setServerRoomStatus('finished');broadcastSnapshot();showEnd('VITÓRIA!',alive[0]?.name?`${alive[0].name} venceu a rodada.`:'Rodada encerrada.','VOLTAR À SALA')}}else{const teams=[...new Set(roster().map(p=>p.team))],aliveTeams=teams.filter(t=>roster().some(p=>p.team===t&&p.alive));if(aliveTeams.length<=1){roomStatus='finished';setServerRoomStatus('finished');broadcastSnapshot();const winner=aliveTeams[0]||'Ninguém';showEnd(`TIME ${winner} VENCEU`,'Todos os adversários foram eliminados.','VOLTAR À SALA')}}}
+
+function cameraErrorMessage(err){const name=err?.name||'';if(err?.message==='HTTPS_REQUIRED')return 'O navegador só permite câmera em HTTPS. Publique o jogo em um endereço https:// e tente novamente.';if(err?.message==='CAMERA_UNAVAILABLE')return 'Este navegador não liberou acesso à câmera. Abra o jogo no Chrome ou Safari atualizado e por HTTPS.';if(!window.isSecureContext&&location.hostname!=='localhost')return 'O navegador só permite câmera em HTTPS. Publique o jogo em um endereço https:// e tente novamente.';if(!navigator.mediaDevices?.getUserMedia)return 'Este endereço/navegador não libera câmera. Abra o jogo no Chrome ou Safari por HTTPS (não dentro de um visualizador de arquivos).';if(name==='NotAllowedError'||name==='PermissionDeniedError'||name==='SecurityError')return 'Permissão da câmera negada. Toque no cadeado ao lado do endereço, permita Câmera e recarregue a página.';if(name==='NotFoundError'||name==='DevicesNotFoundError')return 'Nenhuma câmera foi encontrada neste dispositivo.';if(name==='NotReadableError'||name==='TrackStartError')return 'A câmera está ocupada por outro aplicativo. Feche outros apps que usam a câmera e tente novamente.';if(name==='OverconstrainedError'||name==='ConstraintNotSatisfiedError')return 'A câmera traseira não aceitou a configuração. Tente selecionar a câmera nas permissões do navegador.';if(name==='AbortError')return 'O navegador interrompeu a inicialização da câmera. Tente novamente.';return 'Não foi possível ligar a câmera ('+(name||'erro desconhecido')+'). Confira as permissões do site.';}
+function liveCamera(){return !!cameraStream&&cameraStream.getVideoTracks().some(t=>t.readyState==='live')}
+async function requestCameraStream(){
+ if(liveCamera())return cameraStream;
+ if(!window.isSecureContext&&location.hostname!=='localhost')throw new Error('HTTPS_REQUIRED');
+ if(!navigator.mediaDevices?.getUserMedia)throw new Error('CAMERA_UNAVAILABLE');
+ let stream;
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false})}
+ catch(firstError){if(firstError?.name==='OverconstrainedError'){stream=await navigator.mediaDevices.getUserMedia({video:true,audio:false})}else throw firstError}
+ cameraStream=stream;video.muted=true;video.playsInline=true;video.srcObject=stream;
+ try{await video.play()}catch(playError){console.warn('video.play',playError)}
+ if(!video.videoWidth){await new Promise(resolve=>{let done=false;const finish=()=>{if(done)return;done=true;video.removeEventListener('loadedmetadata',finish);resolve()};video.addEventListener('loadedmetadata',finish,{once:true});setTimeout(finish,1800)})}
+ video.classList.add('active');
+ stream.getVideoTracks().forEach(track=>track.addEventListener('ended',()=>{if(cameraStream===stream){cameraStream=null;video.classList.remove('active');video.srcObject=null;updateCameraMenuState('A câmera foi desligada pelo dispositivo.')}}));
+ return stream;
+}
+function updateCameraMenuState(message=''){
+ const indicator=$('cameraIndicator'),help=$('cameraHelp'),btn=$('cameraMenuBtn');if(!indicator||!help||!btn)return;
+ if(liveCamera()){indicator.textContent='CÂMERA ATIVA';indicator.classList.add('on');help.textContent='A câmera está ligada. A imagem fica neste dispositivo; o jogo não transmite o vídeo aos outros jogadores.';btn.textContent='DESLIGAR CÂMERA';btn.disabled=false;btn.onclick=disableCameraFromMenu}
+ else{indicator.textContent='DESLIGADA';indicator.classList.remove('on');help.textContent=message||'Toque para solicitar acesso à câmera traseira e aos sensores de movimento. O navegador exibirá as permissões.';btn.textContent='ATIVAR CÂMERA';btn.disabled=false;btn.onclick=activateCameraFromMenu}
+}
+function disableCameraFromMenu(){if(cameraStream){cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null;video.srcObject=null;video.classList.remove('active')}updateCameraMenuState('Câmera desligada. Você pode ativá-la novamente quando quiser.');toast('Câmera desligada')}
+async function activateCameraFromMenu(){
+ const btn=$('cameraMenuBtn'),indicator=$('cameraIndicator'),help=$('cameraHelp');if(btn)btn.disabled=true;if(indicator){indicator.textContent='SOLICITANDO...';indicator.classList.remove('on')}if(help)help.textContent='Aguardando a autorização do navegador...';
+ // Both permission APIs are invoked directly from this tap, as required by iOS browsers.
+ const cameraTask=requestCameraStream();const sensorTask=requestSensors();
+ const [camResult,sensorResult]=await Promise.allSettled([cameraTask,sensorTask]);
+ if(camResult.status==='fulfilled'){updateCameraMenuState();toast(sensorResult.status==='fulfilled'&&sensorResult.value?'Câmera e sensores ativados':'Câmera ativa; verifique a permissão dos sensores')}else{const message=cameraErrorMessage(camResult.reason);updateCameraMenuState(message);toast(message)}
+ if(sensorResult.status==='rejected'||sensorResult.value===false){updateSensorBadge(false);console.warn('Sensor permission',sensorResult.reason||sensorError)}else updateSensorBadge(true);
+}
+async function ensureCameraAndSensors(){
+ const cameraTask=liveCamera()?Promise.resolve(cameraStream):requestCameraStream();
+ const audioTask=enableAudio();
+ const [mediaResult]=await Promise.allSettled([cameraTask,audioTask]);
+ if(mediaResult.status==='fulfilled'&&mediaResult.value){
+  cameraStream=mediaResult.value;video.srcObject=cameraStream;
+  try{await video.play()}catch{}
+  video.classList.add('active');$('app').classList.remove('need-camera');
+ }else{
+  console.warn('Camera permission:',mediaResult.reason);
+  cameraStream=null;video.srcObject=null;video.classList.remove('active');
+  $('app').classList.add('need-camera');
+  toast(cameraErrorMessage(mediaResult.reason));
+  return false;
+ }
+ // Sensores entram só como apoio da altura. Se não existirem, o jogo segue.
+ requestSensors().catch(()=>{});
+ return true;
+}
+async function requestSensors(){
+ const fresh=Math.max(lastMotionAt,lastOrientationAt);
+ if(motionAllowed&&sensorSamples>0&&performance.now()-fresh<1800)return true;
+ motionAllowed=false;sensorError='';sensorSamples=0;hasGyroscope=false;sensorMode='unknown';
+ lastMotionAt=0;lastOrientationAt=0;lastGravity=null;gravityBase=null;orientationBase=null;
+ try{
+  const permissionTargets=[];
+  if(typeof DeviceMotionEvent!=='undefined'&&typeof DeviceMotionEvent.requestPermission==='function')permissionTargets.push(DeviceMotionEvent);
+  if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'&&!permissionTargets.includes(DeviceOrientationEvent))permissionTargets.push(DeviceOrientationEvent);
+  const permissionResults=await Promise.allSettled(permissionTargets.map(T=>T.requestPermission()));
+  if(permissionResults.length&&!permissionResults.some(r=>r.status==='fulfilled'&&r.value==='granted'))throw new DOMException('Acesso negado','NotAllowedError');
+  window.removeEventListener('deviceorientation',onOrientation,true);
+  window.removeEventListener('devicemotion',onMotion,true);
+  window.addEventListener('deviceorientation',onOrientation,true);
+  window.addEventListener('devicemotion',onMotion,true);
+  motionAllowed=true;motionEventSeen=false;
+  await new Promise(resolve=>setTimeout(resolve,1200));
+  const now=performance.now();
+  const fresh2=(lastMotionAt>0&&now-lastMotionAt<1000)||(lastOrientationAt>0&&now-lastOrientationAt<1000);
+  if(!fresh2){motionAllowed=false;sensorMode='camera';updateSensorBadge(true);return false}
+  sensorMode=hasGyroscope?'gyro':(lastOrientation?.absolute&&lastOrientation?.alpha!=null?'compass':'accelerometer');
+  motionEventSeen=true;calibrateAim();updateSensorBadge(true);
+  toast(sensorMode==='gyro'?'Giroscópio detectado — a câmera continua mandando no lado':'Acelerômetro ativo — ajuda na altura');
+  return true;
+ }catch(e){
+  console.warn('Sensor opcional indisponível',e);
+  motionAllowed=false;sensorMode='camera';
+  sensorError=e?.name==='NotAllowedError'?'Permissão de movimento negada.':'Acelerômetro indisponível.';
+  updateSensorBadge(true);return false;
+ }
+}
+function updateSensorBadge(ok){
+ const badge=$('sensorBadge');
+ if(badge)badge.textContent='CÂMERA';
+ const indicator=$('sensorIndicator'),help=$('sensorHelp');
+ if(indicator){indicator.textContent='CÂMERA ATIVA';indicator.classList.add('on');indicator.classList.remove('bad')}
+ if(help)help.textContent='A mira vem do movimento do aparelho: a câmera mede o deslocamento da imagem (esquerda/direita) e, se houver acelerômetro, ele ajuda na altura. Nada de arrastar o dedo na tela.';
+}
+function screenAngle(){return Number((screen.orientation&&screen.orientation.angle)??window.orientation??0)}
+function setSensorPitch(verticalDegrees,smoothing=.22){
+ // O eixo horizontal é SEMPRE da câmera. O acelerômetro só ajuda na altura,
+ // porque a gravidade dá um ângulo absoluto (não acumula erro).
+ const pitchTarget=clamp(verticalDegrees*sensorSensitivity*1.45,-42,42);
+ devicePitch+=(pitchTarget-devicePitch)*smoothing;
+}
+function onOrientation(e){
+ const hasA=e.alpha!==null&&e.alpha!==undefined&&Number.isFinite(Number(e.alpha));
+ const hasB=e.beta!==null&&e.beta!==undefined&&Number.isFinite(Number(e.beta));
+ const hasG=e.gamma!==null&&e.gamma!==undefined&&Number.isFinite(Number(e.gamma));
+ if(!hasA&&!hasB&&!hasG)return;
+ sensorSamples++;lastOrientationAt=performance.now();lastOrientation={alpha:hasA?Number(e.alpha):null,beta:hasB?Number(e.beta):null,gamma:hasG?Number(e.gamma):null,absolute:!!e.absolute};
+ if(!orientationBase){orientationBase={...lastOrientation};return}
+ // Heading is trustworthy only when an actual gyro or absolute compass is present.
+ const canUseHeading=hasA&&(hasGyroscope||!!e.absolute);
+ const horizontalNow=canUseHeading?Number(e.alpha):Number(e.gamma??0);
+ const horizontalBase=canUseHeading?Number(orientationBase.alpha??horizontalNow):Number(orientationBase.gamma??horizontalNow);
+ const verticalNow=hasB?Number(e.beta):0;
+ const verticalBase=hasB?Number(orientationBase.beta??verticalNow):verticalNow;
+ const horizontalDelta=canUseHeading?angleDiff(horizontalNow,horizontalBase):horizontalNow-horizontalBase;
+ const verticalDelta=angleDiff(verticalNow,verticalBase);
+ if(!hasGyroscope&&!e.absolute&&sensorMode!=='accel-camera')sensorMode='accelerometer';
+ setSensorPitch(verticalDelta,.24);
+}
+function onMotion(e){
+ const now=performance.now(),dt=clamp((e.interval||16.7)/1000,.006,.06);sensorSamples++;lastMotionAt=now;
+ const rot=e.rotationRate||{};
+ const gyroPresent=[rot.alpha,rot.beta,rot.gamma].some(v=>v!==null&&v!==undefined&&Number.isFinite(Number(v)));
+ if(gyroPresent){
+  hasGyroscope=true;if(sensorMode==='unknown')sensorMode='gyro';
+  // If DeviceOrientation is absent, integrate gyro rates as a fallback.
+  if(now-lastOrientationAt>450){
+   const angle=screenAngle();
+   const yawRate=(angle===90||angle===-270||angle===270||angle===-90)?(Number(rot.beta)||0):(Number(rot.alpha)||0);
+   const pitchRate=(angle===90||angle===-270)?(Number(rot.gamma)||0):(Number(rot.beta)||0);
+   gyroYaw=clamp(gyroYaw+yawRate*dt*sensorSensitivity,-58,58);
+   gyroPitch=clamp(gyroPitch+pitchRate*dt*sensorSensitivity,-38,38);
+   deviceYaw+=(gyroYaw-deviceYaw)*.18;devicePitch+=(gyroPitch-devicePitch)*.18;
+  }
+ }
+ const g=e.accelerationIncludingGravity||null;
+ if(g&&[g.x,g.y,g.z].every(v=>v!==null&&v!==undefined&&Number.isFinite(Number(v)))){
+  const ax=Number(g.x),ay=Number(g.y),az=Number(g.z),angle=screenAngle();
+  // In portrait, gravity is mostly on the phone's vertical Y axis:
+  // X/Y tilt = horizontal steering; Z/Y tilt = vertical aim. No gyroscope required.
+  let horizontalTilt,verticalTilt;
+  if(angle===90||angle===-270){horizontalTilt=Math.atan2(-ay,Math.max(1,Math.abs(ax)))*180/Math.PI;verticalTilt=Math.atan2(-az,Math.max(1,Math.abs(ax)))*180/Math.PI;}
+  else if(angle===270||angle===-90){horizontalTilt=Math.atan2(ay,Math.max(1,Math.abs(ax)))*180/Math.PI;verticalTilt=Math.atan2(az,Math.max(1,Math.abs(ax)))*180/Math.PI;}
+  else{horizontalTilt=Math.atan2(ax,Math.max(1,Math.abs(ay)))*180/Math.PI;verticalTilt=Math.atan2(-az,Math.max(1,Math.abs(ay)))*180/Math.PI;}
+  lastGravity={horizontalTilt,verticalTilt,at:now};
+  // Prefer gyro/compass if present. On accelerometer-only models, use gentle phone tilt.
+  if(!hasGyroscope&&now-lastOrientationAt>400){
+   if(!gravityBase)gravityBase={horizontalTilt,verticalTilt};
+   if(sensorMode!=='accel-camera')sensorMode='accelerometer';
+   setSensorPitch(verticalTilt-gravityBase.verticalTilt,.18);
+  }
+ }
+}
+function calibrateAim(){
+ if(lastOrientation)orientationBase={...lastOrientation};
+ gravityBase=lastGravity?{horizontalTilt:lastGravity.horizontalTilt,verticalTilt:lastGravity.verticalTilt}:null;
+ gyroYaw=gyroPitch=0;deviceYaw=devicePitch=0;
+ vision.prevCol=null;vision.prevRow=null;vision.dx=vision.dy=0;vision.lastAt=0;
+ toast('Mira centralizada — aponte o celular para o alvo');
+}
+// A tela de jogo não escuta gestos para olhar. Somente botões e o editor de HUD recebem toque.
+async function enableAudio(){try{const AC=window.AudioContext||window.webkitAudioContext;if(AC&&!audioCtx)audioCtx=new AC();if(audioCtx?.state==='suspended')await audioCtx.resume()}catch{}}
+function sound(freq=520,duration=.12){if(!audioCtx)return;try{const osc=audioCtx.createOscillator(),gain=audioCtx.createGain();osc.type='sawtooth';osc.frequency.setValueAtTime(freq,audioCtx.currentTime);osc.frequency.exponentialRampToValueAtTime(Math.max(80,freq*.42),audioCtx.currentTime+duration);gain.gain.setValueAtTime(.045,audioCtx.currentTime);gain.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+duration);osc.connect(gain);gain.connect(audioCtx.destination);osc.start();osc.stop(audioCtx.currentTime+duration)}catch{}}
+async function launchGame(mode='bot',cameraAlready=false){
+ if(inMatch)return;
+ trainingMode=mode;health=200;targetHealth=200;ammo=WEAPONS.map(w=>w.mag);reserve=WEAPONS.map(w=>w.reserve);
+ weaponIndex=0;aiming=false;reloading=false;fireHeld=false;botKills=0;lastShot=0;botTime=0;currentDetection=null;
+ orientationBase=null;lastGravity=null;gravityBase=null;deviceYaw=devicePitch=gyroYaw=gyroPitch=0;
+ vision.prevCol=null;vision.prevRow=null;vision.lastAt=0;vision.dx=vision.dy=0;vision.samples=0;paused=false;
+ $('killBanner')?.classList.remove('show');
+ hidePanel();$('gameUi').classList.add('active');$('weaponTray').classList.remove('active');
+ $('endOverlay').classList.remove('active');$('layoutBar').classList.remove('active');
+ layoutMode=false;applyHudLayout();updateWeaponUI();updateHealthUI();updateAimUI();resizeCanvas();
+ toast('Ligando a câmera...');
+ const ready=await ensureCameraAndSensors();
+ if(!ready){
+  $('gameUi').classList.remove('active');
+  showPanel(`<div class="eyebrow">LIGHT WARS / CÂMERA</div><h2 class="logo" style="font-size:27px">PRECISO DA CÂMERA</h2><p class="subtitle">A mira do jogo é feita pelo movimento da imagem da câmera. Sem ela não existe mira.</p><div class="camera-box"><b>CÂMERA TRASEIRA</b><p>${escapeHtml(cameraErrorMessage(new Error('CAMERA_UNAVAILABLE')))}</p></div><div class="note">A câmera só abre em endereço HTTPS. Se você abriu o arquivo direto do celular (file://), publique a página (GitHub Pages, Netlify, Vercel…) e abra pelo link.</div><button class="primary" id="retryCamera">TENTAR NOVAMENTE</button><button class="back" id="backMenu">VOLTAR AO MENU</button>`);
+  $('retryCamera').onclick=()=>launchGame(mode,true);
+  $('backMenu').onclick=menu;
+  return;
+ }
+ inMatch=true;$('weaponTray').classList.add('active');
+ if(mode==='bot'||mode==='color'){bot={yaw:0,pitch:0,distance:mode==='bot'?8:6,hp:200,v:1,nextAttack:performance.now()+2600,xphase:0};}
+ matchStartAt=performance.now();timerTick=0;$('matchTimer').textContent='00:00';
+ await enableAudio();lastFrame=performance.now();cancelAnimationFrame(gameRAF);gameRAF=requestAnimationFrame(gameLoop);
+ $('modeHint')?.remove();
+ toast(mode==='online'?'Partida online iniciada':mode==='color'?'Aponte para a camisa da cor escolhida':'Mova o celular para mirar · toque em FIRE para atirar');
+}
+function pauseMatch(){
+ if(!inMatch||paused)return;
+ paused=true;cancelAnimationFrame(gameRAF);gameRAF=0;fireHeld=false;
+ showPanel(`<div class="eyebrow">LIGHT WARS / PAUSA</div><h2 class="logo" style="font-size:29px">PAUSADO</h2><p class="subtitle">Tempo de partida: ${fmtTime(performance.now()-matchStartAt)} · ${botKills} alvo(s) eliminado(s).</p><div class="note">A câmera continua ligada, mas nada se move enquanto a pausa estiver aberta.</div><button class="primary" id="resumeBtn">CONTINUAR</button><button class="secondary" id="pauseSettings">AJUSTES DA MIRA</button><button class="back" id="pauseExit">SAIR PARA O MENU</button>`);
+ $('resumeBtn').onclick=resumeMatch;
+ $('pauseSettings').onclick=()=>{openSettings()};
+ $('pauseExit').onclick=()=>{paused=false;stopGame(true);$('endOverlay').classList.remove('active');menu()};
+}
+function resumeMatch(){
+ if(!inMatch)return;
+ paused=false;hidePanel();$('gameUi').classList.add('active');
+ lastFrame=performance.now();vision.lastAt=0;vision.prevCol=null;
+ cancelAnimationFrame(gameRAF);gameRAF=requestAnimationFrame(gameLoop);
+}
+function stopGame(stopCamera=true){inMatch=false;paused=false;fireHeld=false;$('killBanner')?.classList.remove('show');cancelAnimationFrame(gameRAF);gameRAF=0;reloading=false;aiming=false;if(stopCamera&&cameraStream){cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null;video.srcObject=null;video.classList.remove('active')}$('gameUi').classList.remove('active','layout-edit');$('weaponTray').classList.remove('active');$('layoutBar').classList.remove('active');$('weaponModel').classList.remove('aim','reload','kick');$('reloadStatus').classList.remove('active');video.style.transform='scale(1)';$('scopeOverlay').classList.remove('active','scope-2x','scope-8x');$('gameUi').classList.remove('scope-rifle','scope-sniper');}
+function endMatch(reason='Partida encerrada.'){roomsCleanup();stopGame(true);showEnd('PARTIDA ENCERRADA',reason,'VOLTAR AO MENU')}
+function showEnd(title,text,buttonLabel='CONTINUAR'){stopGame(false);$('endTitle').textContent=title;$('endText').textContent=text;$('endPrimary').textContent=buttonLabel;$('endOverlay').classList.add('active');$('endPrimary').onclick=()=>{if(session){showRoomAgain()}else{if(trainingMode==='bot'){launchGame('bot')}else if(trainingMode==='color'){launchGame('color')}else menu()}};$('endSecondary').onclick=()=>{roomsCleanup();stopGame(true);$('endOverlay').classList.remove('active');menu()}}
+function showRoomAgain(){stopGame(false);$('endOverlay').classList.remove('active');renderLobby()}
+function damageAmount(distance){const w=weapon(),falloff=clamp(1-Math.max(0,distance-2)/w.range*.72,.24,1);return clamp(Math.round(w.damage*falloff*(aiming?w.ads:1)),1,150)}
+function setWeapon(index){weaponIndex=(index+WEAPONS.length)%WEAPONS.length;aiming=false;updateWeaponUI();updateAimUI();sound(680,.06);toast(weapon().name+' equipada')}
+function shoot(){
+ const now=performance.now(),w=weapon();if(!inMatch||reloading||health<=0||now-lastShot<w.rate)return;if(ammo[weaponIndex]<=0){reloadWeapon();return}lastShot=now;ammo[weaponIndex]--;updateWeaponUI();$('weaponModel').classList.remove('kick');void $('weaponModel').offsetWidth;$('weaponModel').classList.add('kick');video.classList.remove('recoil');void video.offsetWidth;video.classList.add('recoil');setTimeout(()=>video.classList.remove('recoil'),180);sound(w.id==='sniper'?190:w.id==='shotgun'?240:470,.11);
+ if(trainingMode==='bot'){
+  const box=botScreenBox();if(box&&box.visible&&innerWidth/2>=box.x-box.w*.48&&innerWidth/2<=box.x+box.w*.48&&innerHeight*.5>=box.y-box.h*.45&&innerHeight*.5<=box.y+box.h*.48){const d=box.distance,amount=damageAmount(d);targetHealth=Math.max(0,targetHealth-amount);bot.hp=targetHealth;showDamage(amount,d,d.toFixed(1)+' m');if(targetHealth<=0){botKills++;showBanner('TARGET DOWN',trainingMode==='bot'?'BOT':(bot?bot.name||'ALVO':'ALVO'));toast('ALVO ELIMINADO · '+botKills+' ACERTOS');setTimeout(resetBot,650)}}else{toast('ERROU O ALVO');}
+ }else if(trainingMode==='color'){
+  const det=currentDetection;if(det?.hit){const d=det.distance,amount=damageAmount(d);targetHealth=Math.max(0,targetHealth-amount);showDamage(amount,d,d.toFixed(1)+' m');if(targetHealth<=0){toast('ALVO MARCADO · NOVA RODADA');setTimeout(()=>{targetHealth=200},700)}}else toast('CENTRALIZE A COR NA MIRA');
+ }else if(trainingMode==='online'){
+  const det=currentDetection;if(!det?.hit||!det.player){toast('APONTE PARA A CAMISA DO ADVERSÁRIO');return}const amount=damageAmount(det.distance);if(session?.isHost){handleHostMessage(localId,{type:'shot',targetId:det.player.id,damage:amount,distance:det.distance,weapon:w.name},null)}else sendToHost({type:'shot',targetId:det.player.id,damage:amount,distance:det.distance,weapon:w.name});showDamage(amount,det.distance,det.distance.toFixed(1)+' m');
+ }
+}
+function reloadWeapon(fromShake=false){if(!inMatch||reloading||ammo[weaponIndex]>=weapon().mag||reserve[weaponIndex]<=0)return;reloading=true;reloadTimer=performance.now()+weapon().reload;$('weaponModel').style.setProperty('--reload-duration',Math.max(1.2,weapon().reload/1000)+'s');$('weaponModel').classList.remove('reload');void $('weaponModel').offsetWidth;$('weaponModel').classList.add('reload');$('reloadStatus').classList.add('active');$('reloadStatus').textContent=weapon().id==='shotgun'?'RECARREGANDO CARTUCHOS':'TROCANDO CARREGADOR';toast('Recarregando '+weapon().name.toLowerCase());sound(360,.06);}
+function finishReload(){const need=weapon().mag-ammo[weaponIndex],take=Math.min(need,reserve[weaponIndex]);ammo[weaponIndex]+=take;reserve[weaponIndex]-=take;reloading=false;$('weaponModel').classList.remove('reload');$('reloadStatus').classList.remove('active');updateWeaponUI();sound(620,.08)}
+function toggleAim(){if(!inMatch)return;aiming=!aiming;updateAimUI();}
+function resetBot(){targetHealth=200;bot.hp=200;bot.distance=3+Math.random()*18;bot.yaw=(Math.random()-.5)*40;bot.pitch=(Math.random()-.5)*16;bot.xphase=Math.random()*6;bot.nextAttack=performance.now()+1900+Math.random()*1500;}
+function botScreenBox(){if(!bot)return null;const W=innerWidth,H=innerHeight,zoom=aiming?(weapon().id==='sniper'?8:weapon().id==='rifle'?2:1.08):1,focal=Math.min(W,H)*.92*zoom,relativeYaw=bot.yaw-deviceYaw,relativePitch=bot.pitch-devicePitch;const x=W/2+Math.tan(relativeYaw*Math.PI/180)*focal,y=H*.5-Math.tan(relativePitch*Math.PI/180)*focal,h=focal*1.72/bot.distance,w=h*.42;return{x,y,w,h,distance:bot.distance,visible:x+w/2>0&&x-w/2<W&&y+h/2>0&&y-h/2<H}}
+function roundedRect(x,y,w,h,r){if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);else ctx.rect(x,y,w,h)}
+function drawBot(box){if(!box||!box.visible)return;const{x,y,w,h}=box;ctx.save();ctx.translate(x,y);ctx.strokeStyle='rgba(197,255,99,.85)';ctx.fillStyle='rgba(197,255,99,.07)';ctx.lineWidth=1.6;ctx.shadowColor='rgba(197,255,99,.55)';ctx.shadowBlur=12;ctx.beginPath();roundedRect(-w*.27,-h*.46,w*.54,h*.92,10);ctx.fill();ctx.stroke();ctx.shadowBlur=0;ctx.fillStyle='rgba(8,18,20,.85)';ctx.strokeStyle='#c5ff63';ctx.lineWidth=1.4;ctx.beginPath();ctx.arc(0,-h*.32,w*.14,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='rgba(197,255,99,.15)';ctx.beginPath();roundedRect(-w*.22,-h*.12,w*.44,h*.48,10);ctx.fill();ctx.stroke();ctx.strokeStyle='rgba(197,255,99,.65)';ctx.lineWidth=Math.max(3,w*.12);ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-w*.12,h*.3);ctx.lineTo(-w*.17,h*.46);ctx.moveTo(w*.12,h*.3);ctx.lineTo(w*.17,h*.46);ctx.stroke();ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(-w*.33,h*.5,w*.66,5);ctx.fillStyle='#c5ff63';ctx.fillRect(-w*.33,h*.5,w*.66*(targetHealth/200),5);ctx.restore();}
+function rgbHue(r,g,b){const max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min;if(!d)return{h:0,s:0,v:max/255};let h;if(max===r)h=((g-b)/d)%6;else if(max===g)h=(b-r)/d+2;else h=(r-g)/d+4;h=(h*60+360)%360;return{h,s:max?d/max:0,v:max/255}}
+function drawVideoSample(){if(!video.videoWidth||!video.videoHeight)return false;const sw=160,sh=clamp(Math.round(sw*innerHeight/Math.max(1,innerWidth)),100,380);if(workCanvas.width!==sw||workCanvas.height!==sh){workCanvas.width=sw;workCanvas.height=sh}const va=video.videoWidth/video.videoHeight,sa=sw/sh;let sx=0,sy=0,swidth=video.videoWidth,sheight=video.videoHeight;if(va>sa){swidth=video.videoHeight*sa;sx=(video.videoWidth-swidth)/2}else{sheight=video.videoWidth/sa;sy=(video.videoHeight-sheight)/2}try{workCtx.drawImage(video,sx,sy,swidth,sheight,0,0,sw,sh);return true}catch{return false}}
+function detectHue(colorIndex){if(!drawVideoSample())return null;const img=workCtx.getImageData(0,0,workCanvas.width,workCanvas.height),data=img.data,w=workCanvas.width,h=workCanvas.height,target=colorFor(colorIndex).h;let minX=w,minY=h,maxX=-1,maxY=-1,count=0,center=0,centerTotal=0;
+ const x0=Math.floor(w*.23),x1=Math.ceil(w*.77),y0=Math.floor(h*.16),y1=Math.ceil(h*.84),cx=w/2,cy=h*.48;
+ for(let y=y0;y<y1;y++){for(let x=x0;x<x1;x++){const i=(y*w+x)*4,r=data[i],g=data[i+1],b=data[i+2],v=Math.max(r,g,b),rgb=rgbHue(r,g,b);const match=v>46&&rgb.s>.34&&hueDiff(rgb.h,target)<19;if(match){count++;minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);if(Math.abs(x-cx)<=7&&Math.abs(y-cy)<=7)center++}if(Math.abs(x-cx)<=7&&Math.abs(y-cy)<=7)centerTotal++}}
+ if(count<16||maxX<0)return null;const bw=maxX-minX+1,bh=maxY-minY+1,ratio=bh/h;const confidence=center/(centerTotal||1);const zoom=aiming?(weapon().id==='sniper'?8:weapon().id==='rifle'?2:1):1;const distance=clamp(.62/(ratio*1.155*zoom),1.2,40);const sx=minX/w*innerWidth,sy=minY/h*innerHeight,sw=bw/w*innerWidth,sh=bh/h*innerHeight;const mappedX=(sx-innerWidth/2)*zoom+innerWidth/2,mappedY=(sy-innerHeight*.5)*zoom+innerHeight*.5;return{x:mappedX,y:mappedY,w:sw*zoom,h:sh*zoom,count,confidence,distance,hit:confidence>.14&&count>24};}
+function findColorTarget(){if(!cameraStream||!video.videoWidth)return null;if(trainingMode==='color'){const d=detectHue(selectedColor);return d?{...d,player:null}:null}if(trainingMode!=='online')return null;const me=getLocalPlayer();if(!me)return null;let best=null;for(const p of roster()){if(p.id===localId||!p.alive||isFriendly(me,p))continue;const d=detectHue(p.color);if(d&&d.confidence>.04&&(!best||d.confidence>best.confidence))best={...d,player:p}}return best}
+function drawDetection(d){if(!d)return;ctx.save();const color=d.player?colorFor(d.player.color).css:colorFor(selectedColor).css;ctx.strokeStyle=color;ctx.fillStyle=color+'22';ctx.lineWidth=2;ctx.shadowColor=color;ctx.shadowBlur=12;ctx.strokeRect(d.x,d.y,d.w,d.h);ctx.fillRect(d.x,d.y,d.w,d.h);ctx.shadowBlur=0;ctx.font='900 10px system-ui';ctx.fillStyle='#fff';ctx.fillText(d.player?d.player.name.toUpperCase():'ALVO POR COR',d.x,d.y-7);ctx.restore();}
+function drawOffscreenArrow(box){if(!box)return;const x=clamp(box.x,28,innerWidth-28),y=clamp(box.y,100,innerHeight-100);ctx.save();ctx.fillStyle='#c5ff63';ctx.font='900 28px system-ui';ctx.textAlign='center';ctx.fillText(box.x<0?'‹':box.x>innerWidth?'›':box.y<0?'⌃':'⌄',x,y);ctx.restore()}
+function drawGunFlash(){if(lastShot&&performance.now()-lastShot<75){const x=innerWidth*.84,y=innerHeight*.76;ctx.save();ctx.strokeStyle='rgba(255,240,170,.85)';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+22,y-8);ctx.moveTo(x,y);ctx.lineTo(x+13,y+17);ctx.stroke();ctx.restore()}}
+/* =====================================================================
+   MIRA POR VISÃO — a câmera faz o papel do giroscópio.
+   A rotação do celular desloca a imagem; medimos esse deslocamento por
+   perfis de luminância (colunas = yaw, linhas = pitch) e integramos no
+   ângulo da mira. Custo baixo: ~112xN px, 30 Hz, sem getImageData grande.
+   ===================================================================== */
+function visionSample(){
+ const vw=video.videoWidth,vh=video.videoHeight;
+ if(!vw||!vh)return null;
+ const W=112,H=clamp(Math.round(W*innerHeight/Math.max(1,innerWidth)),110,270);
+ if(flowCanvas.width!==W||flowCanvas.height!==H){flowCanvas.width=W;flowCanvas.height=H;vision.prevCol=null;vision.prevRow=null}
+ const sa=W/H,va=vw/vh;let sx=0,sy=0,sw=vw,sh=vh;
+ if(va>sa){sw=vh*sa;sx=(vw-sw)/2}else{sh=vw/sa;sy=(vh-sh)/2}
+ try{flowCtx.drawImage(video,sx,sy,sw,sh,0,0,W,H)}catch{return null}
+ let img;try{img=flowCtx.getImageData(0,0,W,H)}catch{return null}
+ const data=img.data,col=new Float32Array(W),row=new Float32Array(H);
+ for(let y=0;y<H;y++){
+  const off=y*W*4;let rs=0;
+  for(let x=0;x<W;x++){const i=off+x*4;const g=data[i]*.3+data[i+1]*.6+data[i+2]*.1;col[x]+=g;rs+=g}
+  row[y]=rs;
+ }
+ for(let x=0;x<W;x++)col[x]/=H;
+ for(let y=0;y<H;y++)row[y]/=W;
+ return {col,row,W,H};
+}
+function profileSpread(p){
+ let m=0;for(let i=0;i<p.length;i++)m+=p[i];m/=p.length;
+ let s=0;for(let i=0;i<p.length;i++){const d=p[i]-m;s+=d*d}
+ return Math.sqrt(s/p.length);
+}
+function bestShift1D(prev,cur,range){
+ const n=cur.length,costs=new Float64Array(range*2+1);costs.fill(Infinity);
+ for(let s=-range;s<=range;s++){
+  const i0=Math.max(0,-s),i1=Math.min(n,n-s);
+  let sad=0,c=0;
+  for(let i=i0+2;i<i1-2;i+=2){sad+=Math.abs(cur[i]-prev[i+s]);c++}
+  if(c>=14)costs[s+range]=sad/c;
+ }
+ let bi=-1,best=Infinity;
+ for(let k=0;k<costs.length;k++)if(costs[k]<best){best=costs[k];bi=k}
+ if(bi<0||!isFinite(best))return {shift:0,cost:Infinity,ok:false};
+ let shift=bi-range;
+ if(bi>0&&bi<costs.length-1){
+  const a=costs[bi-1],b=best,c=costs[bi+1],den=a-2*b+c;
+  if(isFinite(a)&&isFinite(c)&&Math.abs(den)>1e-6)shift+=(a-c)/(2*den);
+ }
+ return {shift,cost:best,ok:true};
+}
+function accelPitchReady(){
+ return motionAllowed&&lastGravity&&(performance.now()-lastGravity.at)<900;
+}
+function updateVisionAim(now){
+ if(!inMatch||paused)return false;
+ if(!cameraStream||!video.videoWidth){vision.ok=false;return false}
+ if(now-vision.lastAt<1000/30)return vision.ok;
+ const dt=clamp((now-vision.lastAt)/1000,.015,.12);
+ vision.lastAt=now;
+ const p=visionSample();
+ if(!p){vision.ok=false;return false}
+ if(!vision.prevCol){vision.prevCol=p.col;vision.prevRow=p.row;return vision.ok}
+ const spreadX=profileSpread(p.col),spreadY=profileSpread(p.row);
+ const range=Math.round(clamp(15*(dt*30),9,24));
+ const hx=bestShift1D(vision.prevCol,p.col,range);
+ const hy=bestShift1D(vision.prevRow,p.row,range);
+ vision.prevCol=p.col;vision.prevRow=p.row;
+ // Cena lisa (parede branca, pouca luz) => sem textura confiável => não mexe a mira.
+ const textured=(spreadX>2.0)||(spreadY>2.0);
+ if(!textured||!hx.ok){
+  vision.ok=false;vision.fails++;
+  if(vision.fails>45&&now-(vision.warnedAt||0)>9000){vision.warnedAt=now;toast('Pouca textura na imagem: aponte para uma parede com detalhes ou aumente a luz')}
+  return false
+ }
+ const relX=hx.cost/(spreadX||1),relY=hy.cost/(spreadY||1);
+ // Cada eixo só entra se tiver contraste próprio: perfil liso = leitura inventada.
+ const okX=relX<.62&&spreadX>1.6;
+ const okY=relY<.62&&spreadY>2.4;
+ const dead=0.30;
+ const dxRaw=okX&&Math.abs(hx.shift)>dead?hx.shift:0;
+ const dyRaw=okY&&Math.abs(hy.shift)>dead?hy.shift:0;
+ // suaviza o vetor (menos tremor, atraso desprezível a 30 Hz)
+ vision.dx+=(dxRaw-vision.dx)*.62;
+ vision.dy+=(dyRaw-vision.dy)*.55;
+ const degPerPx=VISION_FOV/p.W;
+ if(!hasGyroscope){
+  const dYaw=vision.dx*degPerPx*cameraGain;
+  if(dYaw)deviceYaw=clamp(deviceYaw+dYaw,-72,72);
+ }
+ if(!accelPitchReady()){
+  const dPitch=-vision.dy*degPerPx*cameraGain*.85;
+  if(dPitch)devicePitch=clamp(devicePitch+dPitch,-42,42);
+ }
+ vision.ok=true;vision.samples++;vision.fails=0;
+ const qBest=Math.min(okX?relX:1,okY?relY:1);
+ vision.quality=qBest>=1?0:Math.max(0,1-qBest);
+ return true;
+}
+function visionDebugText(){
+ if(!debugOn)return '';
+ if(!cameraStream)return 'CAM · SEM CÂMERA';
+ const dx=vision.dx.toFixed(1),dy=vision.dy.toFixed(1),q=Math.round(vision.quality*100);
+ return `CAM dx ${dx} dy ${dy} · G ${cameraGain.toFixed(2)}× · CONF ${q}%`;
+}
+function fmtTime(ms){const t=Math.max(0,Math.floor(ms/1000));return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')}
+function showBanner(title,who){
+ const el=$('killBanner');if(!el)return;
+ el.innerHTML=`<b>${escapeHtml(title)}</b><span>·</span><em>${escapeHtml(who||'ALVO')}</em>`;
+ el.classList.add('show');clearTimeout(bannerTimer);
+ bannerTimer=setTimeout(()=>el.classList.remove('show'),2500);
+}
+function gameLoop(now){if(!inMatch||paused)return;gameRAF=requestAnimationFrame(gameLoop);const dt=clamp((now-lastFrame)/1000,0,.06);lastFrame=now;updateVisionAim(now);
+ if(now-timerTick>240){timerTick=now;$('matchTimer').textContent=fmtTime(now-matchStartAt);if(debugOn)$('visionDebug').textContent=visionDebugText()}
+ if(reloading&&now>=reloadTimer)finishReload();if(fireHeld&&weapon().auto&&now-lastShot>=weapon().rate)shoot();
+ ctx.clearRect(0,0,innerWidth,innerHeight);
+ if(trainingMode==='bot'&&bot){botTime+=dt;bot.yaw=Math.sin(now/1750)*18;bot.pitch=Math.sin(now/2300)*8;bot.distance=clamp(bot.distance+Math.sin(now/2600)*dt*.9,4,23);const box=botScreenBox();drawBot(box);if(box&&!box.visible)drawOffscreenArrow(box);if(now>bot.nextAttack&&health>0){bot.nextAttack=now+2100+Math.random()*1500;const loss=5+Math.round(Math.random()*10);health=Math.max(0,health-loss);updateHealthUI();$('hitFlash').classList.remove('active');void $('hitFlash').offsetWidth;$('hitFlash').classList.add('active');showBanner('VOCÊ FOI ATINGIDO','−'+loss);navigator.vibrate?.(60);if(health<=0)showEnd('VOCÊ FOI ELIMINADO',`Você acertou ${botKills} alvos. Tente novamente.`,'JOGAR DE NOVO')}}
+ if((trainingMode==='online'||trainingMode==='color')&&now>=scanAt){scanAt=now+135;currentDetection=findColorTarget()}
+ if(currentDetection)drawDetection(currentDetection);drawGunFlash();
+ if(damageExpiry<now&&$('damagePop').classList.contains('show'))$('damagePop').classList.remove('show');
+}
+function openSettings(){
+ if(!inMatch)return;
+ showPanel(`<div class="eyebrow">LIGHT WARS / AJUSTES</div><h2 class="logo" style="font-size:27px">MIRA PELA CÂMERA</h2><p class="subtitle">A mira acompanha o movimento real do aparelho. A câmera mede o deslocamento da imagem e transforma isso em giro. Não existe arrastar o dedo.</p>
+ <div class="section-label">VELOCIDADE DA MIRA (GANHO DA CÂMERA)</div>
+ <div class="range-line"><span>Ganho</span><b id="gainLabel">${cameraGain.toFixed(2)}×</b></div>
+ <input class="range-control" id="gainSlider" type="range" min="0.35" max="2.5" step="0.05" value="${cameraGain}">
+ <div class="note">Se a mira fica lenta, aumente. Se ela passa do alvo ou treme, diminua. Cada celular tem um valor ideal.</div>
+ <div class="section-label">APOIO DO ACELERÔMETRO</div><div class="range-line"><span>Altura</span><b id="sensitivityLabel">${sensorSensitivity.toFixed(2)}×</b></div><input class="range-control" id="sensitivitySlider" type="range" min="0.4" max="2.2" step="0.05" value="${sensorSensitivity}">
+ <button class="secondary" id="toggleDebug">${debugOn?'ESCONDER DIAGNÓSTICO':'MOSTRAR DIAGNÓSTICO DA CÂMERA'}</button>
+ <button class="secondary" id="recalibrateSettings">CENTRALIZAR MIRA</button><button class="secondary" id="hudSettings">AJUSTAR POSIÇÃO DO HUD</button><button class="primary" id="closeSettings">VOLTAR AO JOGO</button>`);
+ $('gainSlider').oninput=e=>{cameraGain=+e.target.value;$('gainLabel').textContent=cameraGain.toFixed(2)+'×';safeLocal.set('lw-camera-gain',cameraGain)};
+ $('sensitivitySlider').oninput=e=>{sensorSensitivity=+e.target.value;$('sensitivityLabel').textContent=sensorSensitivity.toFixed(2)+'×';safeLocal.set('lw-sensor-sensitivity',sensorSensitivity)};
+ $('toggleDebug').onclick=()=>{debugOn=!debugOn;$('visionDebug').classList.toggle('on',debugOn);openSettings()};
+ $('recalibrateSettings').onclick=()=>{calibrateAim()};
+ $('hudSettings').onclick=()=>{panel.classList.add('hidden');$('gameUi').classList.add('active');setLayout(true)};
+ $('closeSettings').onclick=()=>{panel.classList.add('hidden');$('gameUi').classList.add('active');vision.lastAt=0;vision.prevCol=null;vision.prevRow=null;if(inMatch&&!paused){lastFrame=performance.now();cancelAnimationFrame(gameRAF);gameRAF=requestAnimationFrame(gameLoop)}};
+}
+function enterFire(){if(!inMatch||paused||layoutMode)return;fireHeld=true;shoot()}function leaveFire(){fireHeld=false}
+$('pauseBtn').onclick=()=>{if(!layoutMode)pauseMatch()};
+$('fireBtn').addEventListener('pointerdown',e=>{e.preventDefault();enterFire();try{$('fireBtn').setPointerCapture(e.pointerId)}catch{}});$('fireBtn').addEventListener('pointerup',leaveFire);$('fireBtn').addEventListener('pointercancel',leaveFire);$('aimBtn').onclick=()=>{if(!layoutMode)toggleAim()};$('reloadBtn').onclick=()=>{if(!layoutMode)reloadWeapon()};$('swapBtn').onclick=()=>{if(!layoutMode)setWeapon(weaponIndex+1)};$('layoutBtn').onclick=()=>setLayout(!layoutMode);$('settingsBtn').onclick=openSettings;$('calibrateBtn').onclick=calibrateAim;$('exitBtn').onclick=()=>{if(session){if(session.isHost){for(const c of session.connections.values())try{c.send({type:'roomClosed'})}catch{}}roomsCleanup()}stopGame(true);menu()};$('hudSize').oninput=e=>{hudScale=+e.target.value;applyHudLayout()};$('saveHud').onclick=saveLayout;$('resetHud').onclick=resetLayout;setupHudDrag();$('overlay').style.pointerEvents='none';
+window.addEventListener('resize',()=>{resizeCanvas();applyHudLayout()});window.addEventListener('orientationchange',()=>{setTimeout(()=>{resizeCanvas();if(lastOrientation)calibrateAim()},250)});window.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();shoot()}if(e.key.toLowerCase()==='r')reloadWeapon();if(e.key.toLowerCase()==='q')setWeapon(weaponIndex+1);if(e.key==='Escape'){if(session)roomsCleanup();stopGame(true);menu()}});
+$('endPrimary').onclick=()=>{if(session&&roomStatus==='finished'){showRoomAgain()}else menu()};$('endSecondary').onclick=()=>{roomsCleanup();$('endOverlay').classList.remove('active');stopGame(true);menu()};
+workCanvas.width=160;workCanvas.height=120;resizeCanvas();applyHudLayout();menu();
+})();
+</script>
+</body>
+</html>
